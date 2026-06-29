@@ -34,7 +34,7 @@ namespace Alchemist.Player
 
         void Update()
         {
-            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
+            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying && !GameManager.Instance.IsHub)
             {
                 moveInput = Vector2.zero;
                 return;

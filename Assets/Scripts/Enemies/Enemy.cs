@@ -7,10 +7,11 @@ namespace Alchemist.Enemies
 {
     public class Enemy : MonoBehaviour
     {
-        [SerializeField] float maxHealth = 20f;
+        [SerializeField] float maxHealth = 28f;
         [SerializeField] int xpReward = 3;
-        [SerializeField] float ingredientDropChance = 0.3f;
-        [SerializeField] float contactDamagePerSecond = 10f;
+        [SerializeField] float ingredientDropChance = 0.35f;
+        [SerializeField] float contactDamagePerSecond = 22f;
+        [SerializeField] int bonusIngredientDrops;
 
         float currentHealth;
         EnemySpawner spawner;
@@ -20,6 +21,7 @@ namespace Alchemist.Enemies
 
         public float CurrentHealth => currentHealth;
         public EnemyKind Kind => kind;
+        public int BonusIngredientDrops => bonusIngredientDrops;
 
         void Awake()
         {
@@ -30,6 +32,7 @@ namespace Alchemist.Enemies
         {
             spawner = owner;
             kind = enemyKind;
+            bonusIngredientDrops = 0;
             ApplyKindStats(healthMultiplier);
             currentHealth = maxHealth;
         }
@@ -39,30 +42,46 @@ namespace Alchemist.Enemies
             switch (kind)
             {
                 case EnemyKind.Swarm:
-                    maxHealth = 12f * healthMultiplier;
+                    maxHealth = 18f * healthMultiplier;
                     xpReward = 2;
-                    contactDamagePerSecond = 8f;
+                    contactDamagePerSecond = 18f;
+                    ingredientDropChance = 0.25f;
                     baseColor = new Color(1f, 0.55f, 0.2f);
-                    transform.localScale = Vector3.one * 0.75f;
+                    transform.localScale = Vector3.one * 0.8f;
                     if (TryGetComponent<EnemyAI>(out var swarmAi))
-                        swarmAi.SetMoveSpeed(3.6f);
+                        swarmAi.SetMoveSpeed(5.4f);
                     break;
                 case EnemyKind.Brute:
-                    maxHealth = 45f * healthMultiplier;
-                    xpReward = 6;
-                    contactDamagePerSecond = 14f;
-                    ingredientDropChance = 0.45f;
+                    maxHealth = 65f * healthMultiplier;
+                    xpReward = 7;
+                    contactDamagePerSecond = 32f;
+                    ingredientDropChance = 0.85f;
+                    bonusIngredientDrops = 1;
                     baseColor = new Color(0.55f, 0.15f, 0.15f);
-                    transform.localScale = Vector3.one * 1.35f;
+                    transform.localScale = Vector3.one * 1.4f;
                     if (TryGetComponent<EnemyAI>(out var bruteAi))
-                        bruteAi.SetMoveSpeed(1.6f);
+                        bruteAi.SetMoveSpeed(3.1f);
+                    break;
+                case EnemyKind.Elite:
+                    maxHealth = 110f * healthMultiplier;
+                    xpReward = 12;
+                    contactDamagePerSecond = 40f;
+                    ingredientDropChance = 1f;
+                    bonusIngredientDrops = 2;
+                    baseColor = new Color(0.45f, 0.1f, 0.55f);
+                    transform.localScale = Vector3.one * 1.55f;
+                    if (TryGetComponent<EnemyAI>(out var eliteAi))
+                        eliteAi.SetMoveSpeed(3.8f);
                     break;
                 default:
-                    maxHealth = 20f * healthMultiplier;
+                    maxHealth = 28f * healthMultiplier;
                     xpReward = 3;
-                    contactDamagePerSecond = 10f;
+                    contactDamagePerSecond = 22f;
+                    ingredientDropChance = 0.35f;
                     baseColor = new Color(0.85f, 0.2f, 0.2f);
                     transform.localScale = Vector3.one;
+                    if (TryGetComponent<EnemyAI>(out var slimeAi))
+                        slimeAi.SetMoveSpeed(4.4f);
                     break;
             }
 
@@ -103,7 +122,7 @@ namespace Alchemist.Enemies
 
         void Die()
         {
-            spawner?.OnEnemyDied(transform.position, xpReward, ingredientDropChance, kind);
+            spawner?.OnEnemyDied(transform.position, xpReward, ingredientDropChance, kind, bonusIngredientDrops);
             Destroy(gameObject);
         }
 
@@ -113,7 +132,7 @@ namespace Alchemist.Enemies
                 return;
 
             if (other.TryGetComponent<PlayerHealth>(out var health))
-                health.TakeDamage(contactDamagePerSecond * Time.deltaTime);
+                health.TakeContinuousDamage(contactDamagePerSecond);
         }
     }
 }

@@ -73,6 +73,18 @@ namespace Alchemist.Progression
             }
         }
 
+        public void ResetForRun(PotionUpgrade fireUpgrade)
+        {
+            potionLevels.Clear();
+            regenPerSecond = 0f;
+            speedBonus = 0f;
+
+            if (fireUpgrade != null)
+                ApplyUpgrade(fireUpgrade);
+
+            NotifyBuildChanged();
+        }
+
         public event System.Action OnBuildChanged;
 
         void NotifyBuildChanged() => OnBuildChanged?.Invoke();

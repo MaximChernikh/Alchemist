@@ -1,5 +1,4 @@
 using Alchemist.Core;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,12 +8,19 @@ namespace Alchemist.UI
     {
         GameObject panelRoot;
         Button restartButton;
+        Button hubButton;
 
-        public void Initialize(GameObject root, Button restart)
+        public void Initialize(GameObject root, Button restart, Button hub)
         {
             panelRoot = root;
             restartButton = restart;
+            hubButton = hub;
             restartButton.onClick.AddListener(() => GameManager.Instance?.RestartRun());
+            hubButton.onClick.AddListener(() =>
+            {
+                panelRoot.SetActive(false);
+                GameManager.Instance?.ReturnToHub();
+            });
             panelRoot.SetActive(false);
 
             if (GameManager.Instance != null)

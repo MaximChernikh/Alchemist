@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Alchemist.Crafting;
 using Alchemist.Player;
 using UnityEngine;
 
@@ -11,12 +12,18 @@ namespace Alchemist.Progression
         PotionUpgradeDatabase database;
         PlayerBuild build;
         PlayerInventory inventory;
+        CraftedPotionsRegistry craftedRegistry;
 
-        public void Initialize(PotionUpgradeDatabase db, PlayerBuild playerBuild, PlayerInventory playerInventory)
+        public void Initialize(
+            PotionUpgradeDatabase db,
+            PlayerBuild playerBuild,
+            PlayerInventory playerInventory,
+            CraftedPotionsRegistry registry)
         {
             database = db;
             build = playerBuild;
             inventory = playerInventory;
+            craftedRegistry = registry;
         }
 
         public List<PotionUpgrade> RollChoices()
@@ -26,6 +33,9 @@ namespace Alchemist.Progression
 
             foreach (var upgrade in database.AllUpgrades)
             {
+                if (craftedRegistry != null && !craftedRegistry.IsUnlocked(upgrade.type))
+                    continue;
+
                 if (!build.CanUpgrade(upgrade))
                     continue;
 

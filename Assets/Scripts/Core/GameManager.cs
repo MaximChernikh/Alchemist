@@ -7,9 +7,11 @@ namespace Alchemist.Core
     {
         public static GameManager Instance { get; private set; }
 
-        public GameState State { get; private set; } = GameState.Playing;
+        public GameState State { get; private set; } = GameState.Hub;
 
         public event Action<GameState> OnStateChanged;
+        public event Action OnRunStarted;
+        public event Action OnReturnedToHub;
 
         void Awake()
         {
@@ -20,9 +22,11 @@ namespace Alchemist.Core
             }
 
             Instance = this;
+            ApplyTimeScale(State);
         }
 
         public bool IsPlaying => State == GameState.Playing;
+        public bool IsHub => State == GameState.Hub;
 
         public void SetState(GameState newState)
         {
@@ -30,10 +34,16 @@ namespace Alchemist.Core
                 return;
 
             State = newState;
+            ApplyTimeScale(newState);
+            OnStateChanged?.Invoke(newState);
+        }
 
-            switch (newState)
+        static void ApplyTimeScale(GameState state)
+        {
+            switch (state)
             {
                 case GameState.Playing:
+                case GameState.Hub:
                     Time.timeScale = 1f;
                     break;
                 case GameState.LevelUp:
@@ -42,13 +52,21 @@ namespace Alchemist.Core
                     Time.timeScale = 0f;
                     break;
             }
-
-            OnStateChanged?.Invoke(newState);
         }
 
-        public void ResumePlaying()
+        public void ResumePlaying() => SetState(GameState.Playing);
+
+        public void StartRun()
         {
             SetState(GameState.Playing);
+            OnRunStarted?.Invoke();
+        }
+
+        public void ReturnToHub()
+        {
+            Time.timeScale = 1f;
+            SetState(GameState.Hub);
+            OnReturnedToHub?.Invoke();
         }
 
         public void RestartRun()

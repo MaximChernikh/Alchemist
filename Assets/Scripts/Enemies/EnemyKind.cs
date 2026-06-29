@@ -4,6 +4,7 @@ namespace Alchemist.Enemies
     {
         Slime,
         Swarm,
-        Brute
+        Brute,
+        Elite
     }
 }

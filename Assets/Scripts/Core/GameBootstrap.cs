@@ -1,3 +1,4 @@
+using Alchemist.Crafting;
 using Alchemist.Combat;
 using Alchemist.Core;
 using Alchemist.Enemies;
@@ -35,9 +36,11 @@ namespace Alchemist.Core
             var killCounter = gameObject.AddComponent<KillCounter>();
             var waveDirector = gameObject.AddComponent<WaveDirector>();
             var upgradeDatabase = gameObject.AddComponent<PotionUpgradeDatabase>();
+            var craftedRegistry = gameObject.AddComponent<CraftedPotionsRegistry>();
             var upgradePool = gameObject.AddComponent<UpgradePool>();
 
             CreateArena();
+            CreateHubCauldron();
             CreateArenaDecor();
             var projectileTemplate = CreateProjectileTemplate();
             var poisonVfxTemplate = CreatePoisonVfxTemplate();
@@ -46,6 +49,8 @@ namespace Alchemist.Core
             var ingredientTemplate = CreateIngredientTemplate();
 
             var player = CreatePlayer(out var health, out var xp, out var inventory, out var build, out var controller);
+            inventory.GiveStarterPack();
+
             var passive = player.AddComponent<PlayerPassiveEffects>();
             passive.Initialize(health, controller, build);
 
@@ -57,13 +62,37 @@ namespace Alchemist.Core
             var spawner = spawnerHost.AddComponent<EnemySpawner>();
             spawner.Initialize(player.transform, enemyTemplate, xpTemplate, ingredientTemplate, killCounter);
 
-            upgradePool.Initialize(upgradeDatabase, build, inventory);
+            var mapSpawnerHost = new GameObject("MapIngredientSpawner");
+            var mapSpawner = mapSpawnerHost.AddComponent<MapIngredientSpawner>();
+            mapSpawner.Initialize(ingredientTemplate);
 
-            ApplyStartingBuild(upgradeDatabase, build, controller);
+            var portal = HubPortal.Create(player.transform);
 
-            CreateUI(health, xp, inventory, runTimer, build, killCounter, waveDirector, upgradePool, controller, gameManager, out var levelUpPanel);
+            upgradePool.Initialize(upgradeDatabase, build, inventory, craftedRegistry);
+
+            foreach (var upgrade in upgradeDatabase.AllUpgrades)
+                build.RegisterUpgradeDefinition(upgrade);
+
+            var runController = gameObject.AddComponent<RunController>();
+            runController.Initialize(spawner, mapSpawner, player.transform, health, xp, build, controller, upgradeDatabase, portal);
+
+            CreateUI(health, xp, inventory, runTimer, build, killCounter, waveDirector, upgradePool, craftedRegistry, upgradeDatabase, controller, gameManager, out var levelUpPanel);
+
+            mapSpawner.PopulateHub(10, 12f);
 
             xp.OnLevelUp += _ => levelUpPanel.Show();
+
+            gameManager.SetState(GameState.Hub);
+        }
+
+        static void CreateHubCauldron()
+        {
+            var cauldron = new GameObject("HubCauldron");
+            cauldron.transform.position = new Vector3(-4f, 2f, 0f);
+            var sr = cauldron.AddComponent<SpriteRenderer>();
+            sr.sprite = SpriteFactory.CreateCircle(new Color(0.35f, 0.2f, 0.5f), 48, 32f);
+            sr.sortingOrder = 0;
+            cauldron.transform.localScale = Vector3.one * 1.8f;
         }
 
         static void SetupCamera()
@@ -158,30 +187,6 @@ namespace Alchemist.Core
             camFollow?.SetTarget(player.transform);
 
             return player;
-        }
-
-        static void ApplyStartingBuild(PotionUpgradeDatabase database, PlayerBuild build, PlayerController controller)
-        {
-            foreach (var upgrade in database.AllUpgrades)
-                build.RegisterUpgradeDefinition(upgrade);
-
-            var fireFlask = FindUpgrade(database, PotionType.FireFlask);
-            if (fireFlask != null)
-            {
-                build.ApplyUpgrade(fireFlask);
-                controller.SetSpeedMultiplier(build.SpeedMultiplier);
-            }
-        }
-
-        static PotionUpgrade FindUpgrade(PotionUpgradeDatabase database, PotionType type)
-        {
-            foreach (var upgrade in database.AllUpgrades)
-            {
-                if (upgrade.type == type)
-                    return upgrade;
-            }
-
-            return null;
         }
 
         static GameObject CreateProjectileTemplate()
@@ -281,6 +286,8 @@ namespace Alchemist.Core
             KillCounter killCounter,
             WaveDirector waveDirector,
             UpgradePool pool,
+            CraftedPotionsRegistry craftedRegistry,
+            PotionUpgradeDatabase upgradeDatabase,
             PlayerController controller,
             GameManager gameManager,
             out LevelUpPanel levelUpPanel)
@@ -399,24 +406,128 @@ namespace Alchemist.Core
             levelUpPanel = levelUpRoot.AddComponent<LevelUpPanel>();
             levelUpPanel.Initialize(levelUpRoot, buttons, titles, descriptions, flavors, stats, accents, pool, build, controller, xp);
 
+            CreateCauldronUI(canvas.transform, hudRoot, inventory, craftedRegistry, upgradeDatabase);
+
             var gameOverRoot = UIFactory.CreateOverlayPanel(
                 canvas.transform,
                 "Вы погибли",
                 "Алхимик не успел найти идеальное зелье...",
-                out var gameOverRestart);
+                out var gameOverRestart,
+                out var gameOverHub,
+                "В хаб");
             var gameOver = gameOverRoot.AddComponent<GameOverPanel>();
-            gameOver.Initialize(gameOverRoot, gameOverRestart);
+            gameOver.Initialize(gameOverRoot, gameOverRestart, gameOverHub);
 
             var winRoot = UIFactory.CreateOverlayPanel(
                 canvas.transform,
                 "Идеальное зелье найдено!",
                 "Вы выжили 5 минут и завершили формулу.",
-                out var winRestart);
+                out var winRestart,
+                out var winHub,
+                "В хаб");
             var win = winRoot.AddComponent<WinPanel>();
-            win.Initialize(winRoot, winRestart);
+            win.Initialize(winRoot, winRestart, winHub);
 
             _ = gameManager;
             return levelUpPanel;
+        }
+
+        static void CreateCauldronUI(
+            Transform canvas,
+            GameObject hudRoot,
+            PlayerInventory inventory,
+            CraftedPotionsRegistry registry,
+            PotionUpgradeDatabase database)
+        {
+            var hubRoot = new GameObject("HubPanel", typeof(RectTransform));
+            hubRoot.transform.SetParent(canvas, false);
+            var hubRt = hubRoot.GetComponent<RectTransform>();
+            hubRt.anchorMin = Vector2.zero;
+            hubRt.anchorMax = Vector2.one;
+            hubRt.offsetMin = Vector2.zero;
+            hubRt.offsetMax = Vector2.zero;
+
+            var bg = hubRoot.AddComponent<Image>();
+            bg.color = new Color(0.05f, 0.04f, 0.08f, 0.92f);
+
+            var title = UIFactory.CreateLabel(hubRoot.transform, "Title", "Лаборатория алхимика", 34, TextAnchor.UpperCenter);
+            title.rectTransform.anchorMin = new Vector2(0.1f, 0.88f);
+            title.rectTransform.anchorMax = new Vector2(0.9f, 0.96f);
+            title.rectTransform.offsetMin = Vector2.zero;
+            title.rectTransform.offsetMax = Vector2.zero;
+
+            var hint = UIFactory.CreateLabel(hubRoot.transform, "Hint", "Собери ингредиенты, смешай в котле (порядок важен), затем иди в портал (E) или нажми «В бой!»", 18, TextAnchor.UpperCenter);
+            hint.color = new Color(0.75f, 0.78f, 0.85f);
+            hint.rectTransform.anchorMin = new Vector2(0.08f, 0.82f);
+            hint.rectTransform.anchorMax = new Vector2(0.92f, 0.88f);
+            hint.rectTransform.offsetMin = Vector2.zero;
+            hint.rectTransform.offsetMax = Vector2.zero;
+
+            var inventoryLabel = UIFactory.CreateLabel(hubRoot.transform, "Inventory", "", 20, TextAnchor.UpperLeft);
+            inventoryLabel.rectTransform.anchorMin = new Vector2(0.06f, 0.74f);
+            inventoryLabel.rectTransform.anchorMax = new Vector2(0.94f, 0.8f);
+            inventoryLabel.rectTransform.offsetMin = Vector2.zero;
+            inventoryLabel.rectTransform.offsetMax = Vector2.zero;
+
+            var slot1 = UIFactory.CreateLabel(hubRoot.transform, "Slot1", "Слот 1: —", 22, TextAnchor.MiddleCenter);
+            slot1.rectTransform.anchorMin = new Vector2(0.15f, 0.62f);
+            slot1.rectTransform.anchorMax = new Vector2(0.45f, 0.68f);
+            slot1.rectTransform.offsetMin = Vector2.zero;
+            slot1.rectTransform.offsetMax = Vector2.zero;
+
+            var slot2 = UIFactory.CreateLabel(hubRoot.transform, "Slot2", "Слот 2: —", 22, TextAnchor.MiddleCenter);
+            slot2.rectTransform.anchorMin = new Vector2(0.55f, 0.62f);
+            slot2.rectTransform.anchorMax = new Vector2(0.85f, 0.68f);
+            slot2.rectTransform.offsetMin = Vector2.zero;
+            slot2.rectTransform.offsetMax = Vector2.zero;
+
+            var cauldronLabel = UIFactory.CreateLabel(hubRoot.transform, "Cauldron", "~ КОТЁЛ ~", 28, TextAnchor.MiddleCenter);
+            cauldronLabel.color = new Color(0.7f, 0.45f, 1f);
+            cauldronLabel.rectTransform.anchorMin = new Vector2(0.3f, 0.48f);
+            cauldronLabel.rectTransform.anchorMax = new Vector2(0.7f, 0.56f);
+            cauldronLabel.rectTransform.offsetMin = Vector2.zero;
+            cauldronLabel.rectTransform.offsetMax = Vector2.zero;
+
+            var status = UIFactory.CreateLabel(hubRoot.transform, "Status", "Добавь два ингредиента и сварите зелье.", 18, TextAnchor.MiddleCenter);
+            status.rectTransform.anchorMin = new Vector2(0.1f, 0.38f);
+            status.rectTransform.anchorMax = new Vector2(0.9f, 0.44f);
+            status.rectTransform.offsetMin = Vector2.zero;
+            status.rectTransform.offsetMax = Vector2.zero;
+
+            var recipes = UIFactory.CreateLabel(hubRoot.transform, "Recipes", "", 16, TextAnchor.UpperLeft);
+            recipes.rectTransform.anchorMin = new Vector2(0.06f, 0.08f);
+            recipes.rectTransform.anchorMax = new Vector2(0.52f, 0.36f);
+            recipes.rectTransform.offsetMin = Vector2.zero;
+            recipes.rectTransform.offsetMax = Vector2.zero;
+
+            var brewBtn = CreateHubButton(hubRoot.transform, "Сварить", new Vector2(0.62f, 0.22f), new Color(0.35f, 0.55f, 0.3f));
+            var clearBtn = CreateHubButton(hubRoot.transform, "Очистить", new Vector2(0.78f, 0.22f), new Color(0.45f, 0.25f, 0.25f));
+            var startBtn = CreateHubButton(hubRoot.transform, "В бой!", new Vector2(0.7f, 0.12f), new Color(0.45f, 0.25f, 0.65f));
+
+            var panel = hubRoot.AddComponent<CauldronPanel>();
+            panel.Initialize(hubRoot, hudRoot, inventoryLabel, slot1, slot2, status, recipes, brewBtn, clearBtn, startBtn, inventory, registry, database);
+        }
+
+        static Button CreateHubButton(Transform parent, string label, Vector2 anchor, Color color)
+        {
+            var go = new GameObject(label, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(180, 46);
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.anchoredPosition = Vector2.zero;
+
+            go.AddComponent<Image>().color = color;
+            var btn = go.AddComponent<Button>();
+
+            var txt = UIFactory.CreateLabel(go.transform, "Text", label, 20, TextAnchor.MiddleCenter);
+            txt.rectTransform.anchorMin = Vector2.zero;
+            txt.rectTransform.anchorMax = Vector2.one;
+            txt.rectTransform.offsetMin = Vector2.zero;
+            txt.rectTransform.offsetMax = Vector2.zero;
+
+            return btn;
         }
     }
 }

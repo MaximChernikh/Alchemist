@@ -147,6 +147,47 @@ namespace Alchemist.UI
             return button;
         }
 
+        public static GameObject CreateOverlayPanel(
+            Transform parent,
+            string title,
+            string subtitle,
+            out Button restartButton,
+            out Button secondaryButton,
+            string secondaryLabel = "В хаб")
+        {
+            var panel = CreateOverlayPanel(parent, title, subtitle, out restartButton);
+
+            var box = panel.transform.Find("Box");
+            if (box == null)
+            {
+                secondaryButton = restartButton;
+                return panel;
+            }
+
+            var btnGo = new GameObject("SecondaryButton", typeof(RectTransform));
+            btnGo.transform.SetParent(box, false);
+            var btnRt = btnGo.GetComponent<RectTransform>();
+            btnRt.sizeDelta = new Vector2(220, 48);
+            btnRt.anchorMin = new Vector2(0.5f, 0.12f);
+            btnRt.anchorMax = new Vector2(0.5f, 0.12f);
+            btnRt.anchoredPosition = new Vector2(130f, 0f);
+
+            btnGo.AddComponent<Image>().color = new Color(0.3f, 0.45f, 0.55f);
+            secondaryButton = btnGo.AddComponent<Button>();
+
+            var btnText = CreateLabel(btnGo.transform, "Text", secondaryLabel, 20, TextAnchor.MiddleCenter);
+            btnText.rectTransform.anchorMin = Vector2.zero;
+            btnText.rectTransform.anchorMax = Vector2.one;
+            btnText.rectTransform.offsetMin = Vector2.zero;
+            btnText.rectTransform.offsetMax = Vector2.zero;
+
+            var restartRt = restartButton.GetComponent<RectTransform>();
+            if (restartRt != null)
+                restartRt.anchoredPosition = new Vector2(-130f, 0f);
+
+            return panel;
+        }
+
         public static GameObject CreateOverlayPanel(Transform parent, string title, string subtitle, out Button restartButton)
         {
             var panel = new GameObject("Panel", typeof(RectTransform));

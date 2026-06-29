@@ -60,5 +60,13 @@ namespace Alchemist.Player
             GameManager.Instance?.SetState(GameState.LevelUp);
             OnXpChanged?.Invoke(currentXp, xpToNextLevel, level);
         }
+
+        public void ResetForHub()
+        {
+            currentXp = 0;
+            level = 1;
+            RecalculateThreshold();
+            OnXpChanged?.Invoke(currentXp, xpToNextLevel, level);
+        }
     }
 }

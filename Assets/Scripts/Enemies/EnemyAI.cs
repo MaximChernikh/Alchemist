@@ -6,7 +6,7 @@ namespace Alchemist.Enemies
     [RequireComponent(typeof(Rigidbody2D))]
     public class EnemyAI : MonoBehaviour
     {
-        [SerializeField] float moveSpeed = 2.5f;
+        [SerializeField] float moveSpeed = 4.4f;
 
         Transform player;
         Rigidbody2D rb;

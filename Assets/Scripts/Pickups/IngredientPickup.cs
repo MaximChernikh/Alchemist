@@ -56,7 +56,8 @@ namespace Alchemist.Pickups
 
         void Update()
         {
-            if (Core.GameManager.Instance != null && !Core.GameManager.Instance.IsPlaying)
+            var gm = Core.GameManager.Instance;
+            if (gm != null && !gm.IsPlaying && !gm.IsHub)
                 return;
 
             if (player == null)

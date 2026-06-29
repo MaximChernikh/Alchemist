@@ -1,5 +1,6 @@
 using Alchemist.Core;
 using Alchemist.Pickups;
+using Alchemist.Progression;
 using UnityEngine;
 
 namespace Alchemist.Enemies
@@ -9,15 +10,16 @@ namespace Alchemist.Enemies
         [SerializeField] GameObject enemyPrefab;
         [SerializeField] GameObject xpPickupPrefab;
         [SerializeField] GameObject ingredientPickupPrefab;
-        [SerializeField] float spawnIntervalStart = 2.5f;
-        [SerializeField] float spawnIntervalMin = 0.55f;
-        [SerializeField] float rampDuration = 240f;
+        [SerializeField] float spawnIntervalStart = 1.6f;
+        [SerializeField] float spawnIntervalMin = 0.25f;
+        [SerializeField] float rampDuration = 150f;
 
         Transform player;
         Camera mainCamera;
         KillCounter killCounter;
         float spawnTimer;
         float elapsed;
+        bool active;
 
         public void Initialize(
             Transform playerTransform,
@@ -34,9 +36,24 @@ namespace Alchemist.Enemies
             mainCamera = Camera.main;
         }
 
+        public void SetActive(bool value) => active = value;
+
+        public void ResetForNewRun()
+        {
+            elapsed = 0f;
+            spawnTimer = 0.5f;
+        }
+
+        public void ClearAllEnemies()
+        {
+            var enemies = FindObjectsByType<Enemy>(FindObjectsSortMode.None);
+            foreach (var enemy in enemies)
+                Destroy(enemy.gameObject);
+        }
+
         void Update()
         {
-            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
+            if (!active || GameManager.Instance != null && !GameManager.Instance.IsPlaying)
                 return;
 
             elapsed += Time.deltaTime;
@@ -44,15 +61,26 @@ namespace Alchemist.Enemies
 
             if (spawnTimer <= 0f)
             {
-                SpawnEnemy();
+                var burst = GetSpawnBurst();
+                for (var i = 0; i < burst; i++)
+                    SpawnEnemy();
                 spawnTimer = GetCurrentInterval();
             }
+        }
+
+        int GetSpawnBurst()
+        {
+            if (elapsed >= 210f)
+                return 3;
+            if (elapsed >= 120f)
+                return 2;
+            return 1;
         }
 
         float GetCurrentInterval()
         {
             var t = Mathf.Clamp01(elapsed / rampDuration);
-            return Mathf.Lerp(spawnIntervalStart, spawnIntervalMin, t);
+            return Mathf.Lerp(spawnIntervalStart, spawnIntervalMin, t * t);
         }
 
         void SpawnEnemy()
@@ -61,7 +89,7 @@ namespace Alchemist.Enemies
                 return;
 
             var spawnPos = GetSpawnPosition();
-            var healthMult = 1f + elapsed / 120f;
+            var healthMult = 1f + elapsed / 90f;
             var kind = RollEnemyKind();
 
             var enemy = Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
@@ -71,13 +99,15 @@ namespace Alchemist.Enemies
 
         EnemyKind RollEnemyKind()
         {
-            if (elapsed < 90f)
+            if (elapsed < 60f)
                 return EnemyKind.Slime;
 
             var roll = Random.value;
-            if (elapsed >= 180f && roll < 0.12f)
+            if (elapsed >= 210f && roll < 0.1f)
+                return EnemyKind.Elite;
+            if (elapsed >= 150f && roll < 0.18f)
                 return EnemyKind.Brute;
-            if (elapsed >= 90f && roll < 0.22f)
+            if (elapsed >= 60f && roll < 0.28f)
                 return EnemyKind.Swarm;
             return EnemyKind.Slime;
         }
@@ -89,6 +119,7 @@ namespace Alchemist.Enemies
             var aspect = cam != null ? cam.aspect : 16f / 9f;
             var width = orthoSize * aspect;
             var height = orthoSize;
+            var edgeOffset = 0.6f;
 
             var side = Random.Range(0, 4);
             var offset = Random.Range(-1f, 1f);
@@ -96,14 +127,14 @@ namespace Alchemist.Enemies
 
             return side switch
             {
-                0 => new Vector3(playerPos.x + offset * width, playerPos.y + height + 1.5f, 0f),
-                1 => new Vector3(playerPos.x + offset * width, playerPos.y - height - 1.5f, 0f),
-                2 => new Vector3(playerPos.x - width - 1.5f, playerPos.y + offset * height, 0f),
-                _ => new Vector3(playerPos.x + width + 1.5f, playerPos.y + offset * height, 0f)
+                0 => new Vector3(playerPos.x + offset * width, playerPos.y + height + edgeOffset, 0f),
+                1 => new Vector3(playerPos.x + offset * width, playerPos.y - height - edgeOffset, 0f),
+                2 => new Vector3(playerPos.x - width - edgeOffset, playerPos.y + offset * height, 0f),
+                _ => new Vector3(playerPos.x + width + edgeOffset, playerPos.y + offset * height, 0f)
             };
         }
 
-        public void OnEnemyDied(Vector3 position, int xp, float ingredientChance, EnemyKind kind)
+        public void OnEnemyDied(Vector3 position, int xp, float ingredientChance, EnemyKind kind, int bonusDrops)
         {
             killCounter?.RegisterKill();
 
@@ -114,14 +145,23 @@ namespace Alchemist.Enemies
                 xpGo.GetComponent<XPPickup>()?.SetValue(xp);
             }
 
-            if (ingredientPickupPrefab != null && Random.value <= ingredientChance)
-            {
-                var type = (Progression.IngredientType)Random.Range(0, 3);
-                var offset = (Vector3)(Random.insideUnitCircle * 0.3f);
-                var ingGo = Instantiate(ingredientPickupPrefab, position + offset, Quaternion.identity);
-                ingGo.SetActive(true);
-                ingGo.GetComponent<IngredientPickup>()?.SetType(type);
-            }
+            if (ingredientPickupPrefab == null)
+                return;
+
+            if (Random.value <= ingredientChance)
+                DropIngredient(position, 0.3f);
+
+            for (var i = 0; i < bonusDrops; i++)
+                DropIngredient(position + (Vector3)(Random.insideUnitCircle * 0.4f), 0.15f * i);
+        }
+
+        void DropIngredient(Vector3 position, float scatter)
+        {
+            var type = (IngredientType)Random.Range(0, 3);
+            var offset = (Vector3)(Random.insideUnitCircle * scatter);
+            var ingGo = Instantiate(ingredientPickupPrefab, position + offset, Quaternion.identity);
+            ingGo.SetActive(true);
+            ingGo.GetComponent<IngredientPickup>()?.SetType(type);
         }
     }
 }

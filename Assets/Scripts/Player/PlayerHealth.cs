@@ -7,10 +7,10 @@ namespace Alchemist.Player
     public class PlayerHealth : MonoBehaviour
     {
         [SerializeField] float maxHealth = 100f;
-        [SerializeField] float contactDamageCooldown = 0.5f;
+        [SerializeField] float hitDamageCooldown = 0.35f;
 
         float currentHealth;
-        float lastDamageTime = -999f;
+        float lastHitDamageTime = -999f;
 
         public float MaxHealth => maxHealth;
         public float CurrentHealth => currentHealth;
@@ -29,15 +29,42 @@ namespace Alchemist.Player
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
         }
 
+        public void ResetHealth()
+        {
+            currentHealth = maxHealth;
+            OnHealthChanged?.Invoke(currentHealth, maxHealth);
+        }
+
+        /// <summary>Урон от контакта с врагами — без cooldown, накапливается каждый кадр.</summary>
+        public void TakeContinuousDamage(float damagePerSecond)
+        {
+            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
+                return;
+
+            if (damagePerSecond <= 0f)
+                return;
+
+            ApplyDamage(damagePerSecond * Time.deltaTime);
+        }
+
+        /// <summary>Разовый удар с небольшим cooldown.</summary>
         public void TakeDamage(float amount)
         {
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
                 return;
 
-            if (Time.time - lastDamageTime < contactDamageCooldown)
+            if (amount <= 0f)
                 return;
 
-            lastDamageTime = Time.time;
+            if (Time.time - lastHitDamageTime < hitDamageCooldown)
+                return;
+
+            lastHitDamageTime = Time.time;
+            ApplyDamage(amount);
+        }
+
+        void ApplyDamage(float amount)
+        {
             currentHealth = Mathf.Max(0f, currentHealth - amount);
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
