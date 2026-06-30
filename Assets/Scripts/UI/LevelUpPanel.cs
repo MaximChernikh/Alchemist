@@ -62,6 +62,8 @@ namespace Alchemist.UI
             currentChoices = upgradePool.RollChoices();
             if (currentChoices.Count == 0)
             {
+                // Все зелья полностью прокачаны, нечего показывать
+                panelRoot.SetActive(false);
                 GameManager.Instance?.ResumePlaying();
                 return;
             }

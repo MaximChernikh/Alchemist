@@ -72,6 +72,8 @@ namespace Alchemist.Core
         public void RestartRun()
         {
             Time.timeScale = 1f;
+            State = GameState.Hub;
+            Resources.UnloadUnusedAssets();
             UnityEngine.SceneManagement.SceneManager.LoadScene(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }

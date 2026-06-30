@@ -59,6 +59,36 @@ namespace Alchemist.UI
             return slider;
         }
 
+        public static GameObject CreateHealthCells(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, int maxCells, Color fillColor)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            var cellSize = rt.rect.width / maxCells;
+
+            for (var i = 0; i < maxCells; i++)
+            {
+                var cellGo = new GameObject($"Cell_{i}", typeof(RectTransform));
+                cellGo.transform.SetParent(go.transform, false);
+                var cellRt = cellGo.GetComponent<RectTransform>();
+                cellRt.anchorMin = Vector2.zero;
+                cellRt.anchorMax = Vector2.zero;
+                cellRt.sizeDelta = new Vector2(cellSize - 2f, rt.rect.height);
+                cellRt.anchoredPosition = new Vector2(i * cellSize, 0);
+
+                var cellImage = cellGo.AddComponent<Image>();
+                cellImage.color = fillColor;
+            }
+
+            return go;
+        }
+
         public static Text CreateLabel(Transform parent, string name, string text, int fontSize, TextAnchor alignment)
         {
             var go = new GameObject(name, typeof(RectTransform));

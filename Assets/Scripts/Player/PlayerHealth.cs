@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Alchemist.Core;
 using UnityEngine;
 
@@ -6,15 +7,18 @@ namespace Alchemist.Player
 {
     public class PlayerHealth : MonoBehaviour
     {
-        [SerializeField] float maxHealth = 100f;
-        [SerializeField] float hitDamageCooldown = 0.35f;
+        [SerializeField] float maxHealth = 6f;
+        [SerializeField] float invulnerabilityDuration = 1f;
 
         float currentHealth;
-        float lastHitDamageTime = -999f;
+        float invulnerabilityEndTime = -999f;
+        SpriteRenderer spriteRenderer;
+        Coroutine invulnerabilityCoroutine;
 
         public float MaxHealth => maxHealth;
         public float CurrentHealth => currentHealth;
         public float HealthPercent => maxHealth > 0f ? currentHealth / maxHealth : 0f;
+        public bool IsInvulnerable => Time.time < invulnerabilityEndTime;
 
         public event Action<float, float> OnHealthChanged;
         public event Action OnDeath;
@@ -22,6 +26,7 @@ namespace Alchemist.Player
         void Awake()
         {
             currentHealth = maxHealth;
+            spriteRenderer = GetComponent<SpriteRenderer>();
         }
 
         void OnEnable()
@@ -32,10 +37,14 @@ namespace Alchemist.Player
         public void ResetHealth()
         {
             currentHealth = maxHealth;
+            invulnerabilityEndTime = -999f;
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
+            
+            if (spriteRenderer != null)
+                spriteRenderer.color = new Color(1f, 1f, 1f, 1f);
         }
 
-        /// <summary>Урон от контакта с врагами — без cooldown, накапливается каждый кадр.</summary>
+        /// <summary>Урон от контакта с врагами — с проверкой неуязвимости.</summary>
         public void TakeContinuousDamage(float damagePerSecond)
         {
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
@@ -44,10 +53,13 @@ namespace Alchemist.Player
             if (damagePerSecond <= 0f)
                 return;
 
+            if (IsInvulnerable)
+                return;
+
             ApplyDamage(damagePerSecond * Time.deltaTime);
         }
 
-        /// <summary>Разовый удар с небольшим cooldown.</summary>
+        /// <summary>Разовый удар — мгновенно применяет урон и активирует неуязвимость.</summary>
         public void TakeDamage(float amount)
         {
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
@@ -56,10 +68,9 @@ namespace Alchemist.Player
             if (amount <= 0f)
                 return;
 
-            if (Time.time - lastHitDamageTime < hitDamageCooldown)
+            if (IsInvulnerable)
                 return;
 
-            lastHitDamageTime = Time.time;
             ApplyDamage(amount);
         }
 
@@ -68,10 +79,40 @@ namespace Alchemist.Player
             currentHealth = Mathf.Max(0f, currentHealth - amount);
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
 
+            // Активируем неуязвимость на 0.5 сек
+            invulnerabilityEndTime = Time.time + invulnerabilityDuration;
+            
+            // Визуальный эффект — полупрозрачный спрайт
+            if (invulnerabilityCoroutine != null)
+                StopCoroutine(invulnerabilityCoroutine);
+            invulnerabilityCoroutine = StartCoroutine(InvulnerabilityEffect());
+
             if (currentHealth <= 0f)
             {
                 GameManager.Instance?.SetState(GameState.GameOver);
                 OnDeath?.Invoke();
+            }
+        }
+
+        IEnumerator InvulnerabilityEffect()
+        {
+            if (spriteRenderer != null)
+            {
+                float elapsed = 0f;
+                while (elapsed < invulnerabilityDuration)
+                {
+                    elapsed += Time.deltaTime;
+                    // Мигание: от полупрозрачного к полному и обратно
+                    float alpha = 0.5f + 0.5f * Mathf.Sin(elapsed / invulnerabilityDuration * Mathf.PI * 4f);
+                    spriteRenderer.color = new Color(1f, 1f, 1f, alpha);
+                    yield return null;
+                }
+                // Возвращаемся в полную видимость
+                spriteRenderer.color = new Color(1f, 1f, 1f, 1f);
+            }
+            else
+            {
+                yield return new WaitForSeconds(invulnerabilityDuration);
             }
         }
 

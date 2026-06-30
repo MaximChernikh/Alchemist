@@ -8,7 +8,7 @@ namespace Alchemist.UI
 {
     public class HUDController : MonoBehaviour
     {
-        Slider healthBar;
+        Image[] healthCells;
         Slider xpBar;
         Text levelText;
         Text timerText;
@@ -36,7 +36,7 @@ namespace Alchemist.UI
             PlayerBuild playerBuild,
             KillCounter killCounter,
             WaveDirector waveDirector,
-            Slider healthSlider,
+            GameObject healthCellsRoot,
             Slider xpSlider,
             Text levelLabel,
             Text timerLabel,
@@ -54,7 +54,10 @@ namespace Alchemist.UI
             build = playerBuild;
             kills = killCounter;
             waves = waveDirector;
-            healthBar = healthSlider;
+            
+            // Получаем все ячейки HP
+            healthCells = healthCellsRoot != null ? healthCellsRoot.GetComponentsInChildren<Image>() : new Image[0];
+            
             xpBar = xpSlider;
             levelText = levelLabel;
             timerText = timerLabel;
@@ -109,10 +112,11 @@ namespace Alchemist.UI
 
         void UpdateHealth(float current, float max)
         {
-            if (healthBar != null)
+            // Обновляем видимость ячеек
+            var filledCells = (int)current;
+            for (var i = 0; i < healthCells.Length; i++)
             {
-                healthBar.maxValue = max;
-                healthBar.value = current;
+                healthCells[i].enabled = i < filledCells;
             }
         }
 

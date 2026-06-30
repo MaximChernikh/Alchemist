@@ -308,7 +308,7 @@ namespace Alchemist.Core
             hudRt.offsetMin = Vector2.zero;
             hudRt.offsetMax = Vector2.zero;
 
-            var healthBar = UIFactory.CreateBar(hudRoot.transform, "HealthBar", new Vector2(0.02f, 0.92f), new Vector2(0.35f, 0.97f), new Color(0.85f, 0.2f, 0.25f));
+            var healthBar = UIFactory.CreateHealthCells(hudRoot.transform, "HealthBar", new Vector2(0.02f, 0.92f), new Vector2(0.35f, 0.97f), 6, new Color(0.85f, 0.2f, 0.25f));
             var xpBar = UIFactory.CreateBar(hudRoot.transform, "XPBar", new Vector2(0.02f, 0.86f), new Vector2(0.35f, 0.91f), new Color(0.35f, 0.75f, 1f));
 
             var levelText = UIFactory.CreateLabel(hudRoot.transform, "Level", "Уровень 1", 22, TextAnchor.UpperRight);
