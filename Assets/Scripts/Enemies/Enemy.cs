@@ -42,46 +42,46 @@ namespace Alchemist.Enemies
             switch (kind)
             {
                 case EnemyKind.Swarm:
-                    maxHealth = 18f * healthMultiplier;
+                    maxHealth = 20f * healthMultiplier;
                     xpReward = 2;
-                    contactDamagePerSecond = 18f;
+                    contactDamagePerSecond = 16f;
                     ingredientDropChance = 0.25f;
                     baseColor = new Color(1f, 0.55f, 0.2f);
                     transform.localScale = Vector3.one * 0.8f;
                     if (TryGetComponent<EnemyAI>(out var swarmAi))
-                        swarmAi.SetMoveSpeed(5.4f);
+                        swarmAi.SetMoveSpeed(4.6f);
                     break;
                 case EnemyKind.Brute:
-                    maxHealth = 65f * healthMultiplier;
+                    maxHealth = 72f * healthMultiplier;
                     xpReward = 7;
-                    contactDamagePerSecond = 32f;
+                    contactDamagePerSecond = 28f;
                     ingredientDropChance = 0.85f;
                     bonusIngredientDrops = 1;
                     baseColor = new Color(0.55f, 0.15f, 0.15f);
                     transform.localScale = Vector3.one * 1.4f;
                     if (TryGetComponent<EnemyAI>(out var bruteAi))
-                        bruteAi.SetMoveSpeed(3.1f);
+                        bruteAi.SetMoveSpeed(2.8f);
                     break;
                 case EnemyKind.Elite:
-                    maxHealth = 110f * healthMultiplier;
+                    maxHealth = 125f * healthMultiplier;
                     xpReward = 12;
-                    contactDamagePerSecond = 40f;
+                    contactDamagePerSecond = 35f;
                     ingredientDropChance = 1f;
                     bonusIngredientDrops = 2;
                     baseColor = new Color(0.45f, 0.1f, 0.55f);
                     transform.localScale = Vector3.one * 1.55f;
                     if (TryGetComponent<EnemyAI>(out var eliteAi))
-                        eliteAi.SetMoveSpeed(3.8f);
+                        eliteAi.SetMoveSpeed(3.3f);
                     break;
                 default:
-                    maxHealth = 28f * healthMultiplier;
+                    maxHealth = 32f * healthMultiplier;
                     xpReward = 3;
-                    contactDamagePerSecond = 22f;
+                    contactDamagePerSecond = 20f;
                     ingredientDropChance = 0.35f;
                     baseColor = new Color(0.85f, 0.2f, 0.2f);
                     transform.localScale = Vector3.one;
                     if (TryGetComponent<EnemyAI>(out var slimeAi))
-                        slimeAi.SetMoveSpeed(4.4f);
+                        slimeAi.SetMoveSpeed(3.9f);
                     break;
             }
 
