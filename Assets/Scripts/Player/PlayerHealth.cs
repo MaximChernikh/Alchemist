@@ -8,10 +8,11 @@ namespace Alchemist.Player
     public class PlayerHealth : MonoBehaviour
     {
         [SerializeField] float maxHealth = 6f;
-        [SerializeField] float invulnerabilityDuration = 1f;
+        [SerializeField] float invulnerabilityDuration = 0.5f;
 
         float currentHealth;
         float invulnerabilityEndTime = -999f;
+        bool isDead;
         SpriteRenderer spriteRenderer;
         Coroutine invulnerabilityCoroutine;
 
@@ -38,6 +39,7 @@ namespace Alchemist.Player
         {
             currentHealth = maxHealth;
             invulnerabilityEndTime = -999f;
+            isDead = false;
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
             
             if (spriteRenderer != null)
@@ -47,6 +49,9 @@ namespace Alchemist.Player
         /// <summary>Урон от контакта с врагами — с проверкой неуязвимости.</summary>
         public void TakeContinuousDamage(float damagePerSecond)
         {
+            if (isDead)
+                return;
+
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
                 return;
 
@@ -56,12 +61,15 @@ namespace Alchemist.Player
             if (IsInvulnerable)
                 return;
 
-            ApplyDamage(damagePerSecond * Time.deltaTime);
+            ApplyDamage(damagePerSecond * Time.fixedDeltaTime);
         }
 
         /// <summary>Разовый удар — мгновенно применяет урон и активирует неуязвимость.</summary>
         public void TakeDamage(float amount)
         {
+            if (isDead)
+                return;
+
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
                 return;
 
@@ -76,8 +84,19 @@ namespace Alchemist.Player
 
         void ApplyDamage(float amount)
         {
+            if (isDead)
+                return;
+
             currentHealth = Mathf.Max(0f, currentHealth - amount);
             OnHealthChanged?.Invoke(currentHealth, maxHealth);
+
+            if (currentHealth <= 0f)
+            {
+                isDead = true;
+                GameManager.Instance?.SetState(GameState.GameOver);
+                OnDeath?.Invoke();
+                return;
+            }
 
             // Активируем неуязвимость на 0.5 сек
             invulnerabilityEndTime = Time.time + invulnerabilityDuration;
@@ -86,12 +105,6 @@ namespace Alchemist.Player
             if (invulnerabilityCoroutine != null)
                 StopCoroutine(invulnerabilityCoroutine);
             invulnerabilityCoroutine = StartCoroutine(InvulnerabilityEffect());
-
-            if (currentHealth <= 0f)
-            {
-                GameManager.Instance?.SetState(GameState.GameOver);
-                OnDeath?.Invoke();
-            }
         }
 
         IEnumerator InvulnerabilityEffect()

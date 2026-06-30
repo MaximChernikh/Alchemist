@@ -225,6 +225,11 @@ namespace Alchemist.UI
 
         public static GameObject CreateOverlayPanel(Transform parent, string title, string subtitle, out Button restartButton)
         {
+            return CreateOverlayPanel(parent, title, subtitle, "Заново", out restartButton);
+        }
+
+        public static GameObject CreateOverlayPanel(Transform parent, string title, string subtitle, string buttonText, out Button button)
+        {
             var panel = new GameObject("Panel", typeof(RectTransform));
             panel.transform.SetParent(parent, false);
             var panelRt = panel.GetComponent<RectTransform>();
@@ -254,7 +259,7 @@ namespace Alchemist.UI
             subLabel.rectTransform.offsetMin = new Vector2(24, 0);
             subLabel.rectTransform.offsetMax = new Vector2(-24, 0);
 
-            var btnGo = new GameObject("RestartButton", typeof(RectTransform));
+            var btnGo = new GameObject("ActionButton", typeof(RectTransform));
             btnGo.transform.SetParent(box.transform, false);
             var btnRt = btnGo.GetComponent<RectTransform>();
             btnRt.sizeDelta = new Vector2(220, 48);
@@ -263,9 +268,9 @@ namespace Alchemist.UI
             btnRt.anchoredPosition = Vector2.zero;
 
             btnGo.AddComponent<Image>().color = new Color(0.45f, 0.25f, 0.65f);
-            restartButton = btnGo.AddComponent<Button>();
+            button = btnGo.AddComponent<Button>();
 
-            var btnText = CreateLabel(btnGo.transform, "Text", "Заново", 22, TextAnchor.MiddleCenter);
+            var btnText = CreateLabel(btnGo.transform, "Text", buttonText, 22, TextAnchor.MiddleCenter);
             btnText.rectTransform.anchorMin = Vector2.zero;
             btnText.rectTransform.anchorMax = Vector2.one;
             btnText.rectTransform.offsetMin = Vector2.zero;

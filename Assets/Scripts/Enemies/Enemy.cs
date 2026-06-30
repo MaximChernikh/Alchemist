@@ -125,14 +125,36 @@ namespace Alchemist.Enemies
             spawner?.OnEnemyDied(transform.position, xpReward, ingredientDropChance, kind, bonusIngredientDrops);
             Destroy(gameObject);
         }
-
-        void OnTriggerStay2D(Collider2D other)
+        void OnTriggerEnter2D(Collider2D other)
         {
             if (!other.CompareTag("Player"))
                 return;
 
             if (other.TryGetComponent<PlayerHealth>(out var health))
+            {
+                var damage = contactDamagePerSecond * Time.fixedDeltaTime;
+                damage = Mathf.Max(1f, damage);
+                health.TakeDamage(damage);
+            }
+        }
+        void OnTriggerStay2D(Collider2D other)
+        {
+            if (!other.CompareTag("Player"))
+                return;
+
+            if (!other.TryGetComponent<PlayerHealth>(out var health))
+                return;
+
+            if (!health.IsInvulnerable)
+            {
+                var damage = contactDamagePerSecond * Time.fixedDeltaTime;
+                damage = Mathf.Max(1f, damage);
+                health.TakeDamage(damage);
+            }
+            else
+            {
                 health.TakeContinuousDamage(contactDamagePerSecond);
+            }
         }
     }
 }

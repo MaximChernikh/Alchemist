@@ -127,8 +127,9 @@ namespace Alchemist.UI
 
         void UpdateHealth(float current, float max)
         {
-            // Обновляем видимость ячеек
-            var filledCells = (int)current;
+            // Обновляем видимость ячеек. При дробном здоровье показываем потерю сразу.
+            var filledCells = current > 0f ? Mathf.Max(1, Mathf.FloorToInt(current)) : 0;
+            filledCells = Mathf.Clamp(filledCells, 0, healthCells.Length);
             for (var i = 0; i < healthCells.Length; i++)
             {
                 healthCells[i].enabled = i < filledCells;

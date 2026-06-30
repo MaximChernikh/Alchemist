@@ -412,11 +412,10 @@ namespace Alchemist.Core
                 canvas.transform,
                 "Вы погибли",
                 "Алхимик не успел найти идеальное зелье...",
-                out var gameOverRestart,
-                out var gameOverHub,
-                "В хаб");
+                "В хаб",
+                out var gameOverHub);
             var gameOver = gameOverRoot.AddComponent<GameOverPanel>();
-            gameOver.Initialize(gameOverRoot, gameOverRestart, gameOverHub);
+            gameOver.Initialize(gameOverRoot, gameOverHub, gameManager);
 
             var winRoot = UIFactory.CreateOverlayPanel(
                 canvas.transform,
