@@ -8,7 +8,7 @@ namespace Alchemist.UI
 {
     public class HUDController : MonoBehaviour
     {
-        Slider healthBar;
+        Image[] healthCells;
         Slider xpBar;
         Text levelText;
         Text timerText;
@@ -36,7 +36,7 @@ namespace Alchemist.UI
             PlayerBuild playerBuild,
             KillCounter killCounter,
             WaveDirector waveDirector,
-            Slider healthSlider,
+            GameObject healthCellsRoot,
             Slider xpSlider,
             Text levelLabel,
             Text timerLabel,
@@ -54,7 +54,25 @@ namespace Alchemist.UI
             build = playerBuild;
             kills = killCounter;
             waves = waveDirector;
-            healthBar = healthSlider;
+            
+            // Получаем только Image компоненты из дочерних объектов (Cell_0, Cell_1, ...)
+            if (healthCellsRoot != null)
+            {
+                var cellImages = new System.Collections.Generic.List<Image>();
+                for (var i = 0; i < healthCellsRoot.transform.childCount; i++)
+                {
+                    var child = healthCellsRoot.transform.GetChild(i);
+                    var img = child.GetComponent<Image>();
+                    if (img != null && child.name.StartsWith("Cell_"))
+                        cellImages.Add(img);
+                }
+                healthCells = cellImages.ToArray();
+            }
+            else
+            {
+                healthCells = new Image[0];
+            }
+            
             xpBar = xpSlider;
             levelText = levelLabel;
             timerText = timerLabel;
@@ -109,10 +127,12 @@ namespace Alchemist.UI
 
         void UpdateHealth(float current, float max)
         {
-            if (healthBar != null)
+            // Обновляем видимость ячеек. При дробном здоровье показываем потерю сразу.
+            var filledCells = current > 0f ? Mathf.Max(1, Mathf.FloorToInt(current)) : 0;
+            filledCells = Mathf.Clamp(filledCells, 0, healthCells.Length);
+            for (var i = 0; i < healthCells.Length; i++)
             {
-                healthBar.maxValue = max;
-                healthBar.value = current;
+                healthCells[i].enabled = i < filledCells;
             }
         }
 

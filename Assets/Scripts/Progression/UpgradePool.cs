@@ -44,7 +44,13 @@ namespace Alchemist.Progression
             }
 
             if (candidates.Count == 0)
+            {
+                var fallback = CreateFallbackHealUpgrade();
+                if (fallback != null)
+                    result.Add(fallback);
+
                 return result;
+            }
 
             while (result.Count < choicesCount && candidates.Count > 0)
             {
@@ -54,6 +60,19 @@ namespace Alchemist.Progression
             }
 
             return result;
+        }
+
+        PotionUpgrade CreateFallbackHealUpgrade()
+        {
+            var fallback = ScriptableObject.CreateInstance<PotionUpgrade>();
+            fallback.type = PotionType.HealSip;
+            fallback.displayName = "Тихий глоток";
+            fallback.description = "Небольшое восстановление 1 HP, если больше нечего прокачать.";
+            fallback.flavorText = "Выживание в любой ситуации";
+            fallback.maxLevel = 1;
+            fallback.baseDamage = 1f;
+            fallback.damagePerLevel = 0f;
+            return fallback;
         }
 
         float GetIngredientWeight(PotionType type)

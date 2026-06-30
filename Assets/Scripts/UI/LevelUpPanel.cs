@@ -22,6 +22,7 @@ namespace Alchemist.UI
         PlayerController playerController;
         PlayerXP playerXp;
         System.Collections.Generic.List<PotionUpgrade> currentChoices = new();
+        bool skipNextShow = false;
 
         public void Initialize(
             GameObject root,
@@ -59,10 +60,20 @@ namespace Alchemist.UI
 
         public void Show()
         {
+            if (skipNextShow)
+            {
+                skipNextShow = false;
+                return;
+            }
+
             currentChoices = upgradePool.RollChoices();
             if (currentChoices.Count == 0)
             {
+                // Все зелья полностью прокачаны, нечего показывать
+                panelRoot.SetActive(false);
                 GameManager.Instance?.ResumePlaying();
+                skipNextShow = true;
+                playerXp?.CheckPendingLevelUp();
                 return;
             }
 
@@ -97,8 +108,18 @@ namespace Alchemist.UI
                 return;
 
             var upgrade = currentChoices[index];
-            build.ApplyUpgrade(upgrade);
-            playerController.SetSpeedMultiplier(build.SpeedMultiplier);
+            if (upgrade != null && upgrade.type == PotionType.HealSip && upgrade.maxLevel == 1 && upgrade.baseDamage <= 1f)
+            {
+                var health = FindObjectOfType<Alchemist.Player.PlayerHealth>();
+                if (health != null)
+                    health.Heal(1f);
+            }
+            else
+            {
+                build.ApplyUpgrade(upgrade);
+                playerController.SetSpeedMultiplier(build.SpeedMultiplier);
+            }
+
             panelRoot.SetActive(false);
             GameManager.Instance?.ResumePlaying();
             playerXp?.CheckPendingLevelUp();

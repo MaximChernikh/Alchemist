@@ -59,6 +59,41 @@ namespace Alchemist.UI
             return slider;
         }
 
+        public static GameObject CreateHealthCells(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, int maxCells, Color fillColor)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            // Добавляем фон
+            var bg = go.AddComponent<Image>();
+            bg.color = new Color(0.1f, 0.1f, 0.1f, 0.85f);
+
+            float cellSpacing = 2f;
+            float cellWidth = (1f / maxCells) - (cellSpacing / 1000f);
+
+            for (var i = 0; i < maxCells; i++)
+            {
+                var cellGo = new GameObject($"Cell_{i}", typeof(RectTransform));
+                cellGo.transform.SetParent(go.transform, false);
+                var cellRt = cellGo.GetComponent<RectTransform>();
+                cellRt.anchorMin = new Vector2(i * (1f / maxCells), 0);
+                cellRt.anchorMax = new Vector2((i + 1) * (1f / maxCells), 1);
+                cellRt.offsetMin = new Vector2(cellSpacing / 2f, 4);
+                cellRt.offsetMax = new Vector2(-cellSpacing / 2f, -4);
+
+                var cellImage = cellGo.AddComponent<Image>();
+                cellImage.color = fillColor;
+            }
+
+            return go;
+        }
+
         public static Text CreateLabel(Transform parent, string name, string text, int fontSize, TextAnchor alignment)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -190,6 +225,11 @@ namespace Alchemist.UI
 
         public static GameObject CreateOverlayPanel(Transform parent, string title, string subtitle, out Button restartButton)
         {
+            return CreateOverlayPanel(parent, title, subtitle, "Заново", out restartButton);
+        }
+
+        public static GameObject CreateOverlayPanel(Transform parent, string title, string subtitle, string buttonText, out Button button)
+        {
             var panel = new GameObject("Panel", typeof(RectTransform));
             panel.transform.SetParent(parent, false);
             var panelRt = panel.GetComponent<RectTransform>();
@@ -219,7 +259,7 @@ namespace Alchemist.UI
             subLabel.rectTransform.offsetMin = new Vector2(24, 0);
             subLabel.rectTransform.offsetMax = new Vector2(-24, 0);
 
-            var btnGo = new GameObject("RestartButton", typeof(RectTransform));
+            var btnGo = new GameObject("ActionButton", typeof(RectTransform));
             btnGo.transform.SetParent(box.transform, false);
             var btnRt = btnGo.GetComponent<RectTransform>();
             btnRt.sizeDelta = new Vector2(220, 48);
@@ -228,9 +268,9 @@ namespace Alchemist.UI
             btnRt.anchoredPosition = Vector2.zero;
 
             btnGo.AddComponent<Image>().color = new Color(0.45f, 0.25f, 0.65f);
-            restartButton = btnGo.AddComponent<Button>();
+            button = btnGo.AddComponent<Button>();
 
-            var btnText = CreateLabel(btnGo.transform, "Text", "Заново", 22, TextAnchor.MiddleCenter);
+            var btnText = CreateLabel(btnGo.transform, "Text", buttonText, 22, TextAnchor.MiddleCenter);
             btnText.rectTransform.anchorMin = Vector2.zero;
             btnText.rectTransform.anchorMax = Vector2.one;
             btnText.rectTransform.offsetMin = Vector2.zero;

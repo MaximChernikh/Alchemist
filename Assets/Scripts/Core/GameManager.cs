@@ -72,8 +72,27 @@ namespace Alchemist.Core
         public void RestartRun()
         {
             Time.timeScale = 1f;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            State = GameState.Hub;
+            var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (activeScene.buildIndex >= 0)
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.buildIndex);
+            }
+            else if (!string.IsNullOrEmpty(activeScene.path))
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.path);
+            }
+            else
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.name);
+            }
         }
+
+        void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
+        }
+
     }
 }
