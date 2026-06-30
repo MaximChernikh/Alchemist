@@ -55,8 +55,23 @@ namespace Alchemist.UI
             kills = killCounter;
             waves = waveDirector;
             
-            // Получаем все ячейки HP
-            healthCells = healthCellsRoot != null ? healthCellsRoot.GetComponentsInChildren<Image>() : new Image[0];
+            // Получаем только Image компоненты из дочерних объектов (Cell_0, Cell_1, ...)
+            if (healthCellsRoot != null)
+            {
+                var cellImages = new System.Collections.Generic.List<Image>();
+                for (var i = 0; i < healthCellsRoot.transform.childCount; i++)
+                {
+                    var child = healthCellsRoot.transform.GetChild(i);
+                    var img = child.GetComponent<Image>();
+                    if (img != null && child.name.StartsWith("Cell_"))
+                        cellImages.Add(img);
+                }
+                healthCells = cellImages.ToArray();
+            }
+            else
+            {
+                healthCells = new Image[0];
+            }
             
             xpBar = xpSlider;
             levelText = levelLabel;

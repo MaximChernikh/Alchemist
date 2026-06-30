@@ -70,17 +70,22 @@ namespace Alchemist.UI
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
 
-            var cellSize = rt.rect.width / maxCells;
+            // Добавляем фон
+            var bg = go.AddComponent<Image>();
+            bg.color = new Color(0.1f, 0.1f, 0.1f, 0.85f);
+
+            float cellSpacing = 2f;
+            float cellWidth = (1f / maxCells) - (cellSpacing / 1000f);
 
             for (var i = 0; i < maxCells; i++)
             {
                 var cellGo = new GameObject($"Cell_{i}", typeof(RectTransform));
                 cellGo.transform.SetParent(go.transform, false);
                 var cellRt = cellGo.GetComponent<RectTransform>();
-                cellRt.anchorMin = Vector2.zero;
-                cellRt.anchorMax = Vector2.zero;
-                cellRt.sizeDelta = new Vector2(cellSize - 2f, rt.rect.height);
-                cellRt.anchoredPosition = new Vector2(i * cellSize, 0);
+                cellRt.anchorMin = new Vector2(i * (1f / maxCells), 0);
+                cellRt.anchorMax = new Vector2((i + 1) * (1f / maxCells), 1);
+                cellRt.offsetMin = new Vector2(cellSpacing / 2f, 4);
+                cellRt.offsetMax = new Vector2(-cellSpacing / 2f, -4);
 
                 var cellImage = cellGo.AddComponent<Image>();
                 cellImage.color = fillColor;

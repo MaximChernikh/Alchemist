@@ -22,6 +22,7 @@ namespace Alchemist.UI
         PlayerController playerController;
         PlayerXP playerXp;
         System.Collections.Generic.List<PotionUpgrade> currentChoices = new();
+        bool skipNextShow = false;
 
         public void Initialize(
             GameObject root,
@@ -59,12 +60,20 @@ namespace Alchemist.UI
 
         public void Show()
         {
+            if (skipNextShow)
+            {
+                skipNextShow = false;
+                return;
+            }
+
             currentChoices = upgradePool.RollChoices();
             if (currentChoices.Count == 0)
             {
                 // Все зелья полностью прокачаны, нечего показывать
                 panelRoot.SetActive(false);
                 GameManager.Instance?.ResumePlaying();
+                skipNextShow = true;
+                playerXp?.CheckPendingLevelUp();
                 return;
             }
 
