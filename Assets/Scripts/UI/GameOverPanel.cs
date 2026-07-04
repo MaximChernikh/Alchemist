@@ -7,14 +7,23 @@ namespace Alchemist.UI
     public class GameOverPanel : MonoBehaviour
     {
         GameObject panelRoot;
+        Button restartButton;
         Button hubButton;
         GameManager gameManager;
 
-        public void Initialize(GameObject root, Button hub, GameManager gameManager)
+        public void Initialize(GameObject root, Button restart, Button hub, GameManager gameManager)
         {
             panelRoot = root;
+            restartButton = restart;
             hubButton = hub;
             this.gameManager = gameManager;
+
+            restartButton.onClick.AddListener(() =>
+            {
+                panelRoot.SetActive(false);
+                gameManager?.RestartRun();
+            });
+
             hubButton.onClick.AddListener(() =>
             {
                 panelRoot.SetActive(false);
@@ -37,8 +46,7 @@ namespace Alchemist.UI
 
         void HandleStateChanged(GameState state)
         {
-            if (state == GameState.GameOver)
-                panelRoot.SetActive(true);
+            panelRoot.SetActive(state == GameState.GameOver);
         }
     }
 }

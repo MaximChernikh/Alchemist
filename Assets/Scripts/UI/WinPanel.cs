@@ -35,8 +35,7 @@ namespace Alchemist.UI
 
         void HandleStateChanged(GameState state)
         {
-            if (state == GameState.Victory)
-                panelRoot.SetActive(true);
+            panelRoot.SetActive(state == GameState.Victory);
         }
     }
 }

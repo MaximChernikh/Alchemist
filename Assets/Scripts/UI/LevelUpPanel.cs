@@ -58,6 +58,8 @@ namespace Alchemist.UI
             panelRoot.SetActive(false);
         }
 
+        private Coroutine animateCoroutine;
+
         public void Show()
         {
             if (skipNextShow)
@@ -69,7 +71,6 @@ namespace Alchemist.UI
             currentChoices = upgradePool.RollChoices();
             if (currentChoices.Count == 0)
             {
-                // Все зелья полностью прокачаны, нечего показывать
                 panelRoot.SetActive(false);
                 GameManager.Instance?.ResumePlaying();
                 skipNextShow = true;
@@ -78,6 +79,8 @@ namespace Alchemist.UI
             }
 
             panelRoot.SetActive(true);
+            if (animateCoroutine != null) StopCoroutine(animateCoroutine);
+            animateCoroutine = StartCoroutine(AnimateOpen());
 
             for (var i = 0; i < choiceButtons.Length; i++)
             {
@@ -102,6 +105,22 @@ namespace Alchemist.UI
             }
         }
 
+        System.Collections.IEnumerator AnimateOpen()
+        {
+            float elapsed = 0f;
+            float duration = 0.15f;
+            panelRoot.transform.localScale = Vector3.one * 0.85f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = elapsed / duration;
+                t = Mathf.Sin(t * Mathf.PI * 0.5f);
+                panelRoot.transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, t);
+                yield return null;
+            }
+            panelRoot.transform.localScale = Vector3.one;
+        }
+
         void SelectChoice(int index)
         {
             if (index < 0 || index >= currentChoices.Count)
@@ -110,7 +129,7 @@ namespace Alchemist.UI
             var upgrade = currentChoices[index];
             if (upgrade != null && upgrade.type == PotionType.HealSip && upgrade.maxLevel == 1 && upgrade.baseDamage <= 1f)
             {
-                var health = FindObjectOfType<Alchemist.Player.PlayerHealth>();
+                var health = FindAnyObjectByType<Alchemist.Player.PlayerHealth>();
                 if (health != null)
                     health.Heal(1f);
             }

@@ -15,9 +15,19 @@ namespace Alchemist.UI
         Text herbText;
         Text crystalText;
         Text essenceText;
-        Text buildText;
         Text killText;
         Text waveText;
+        Text capacityText;
+        Text shieldTextLabel;
+        Image[] borderImages;
+
+        struct BuildSlotUI
+        {
+            public Image diamondBg;
+            public Image potionIcon;
+            public Text levelText;
+        }
+        BuildSlotUI[] buildSlots;
 
         PlayerHealth health;
         PlayerXP xp;
@@ -36,16 +46,17 @@ namespace Alchemist.UI
             PlayerBuild playerBuild,
             KillCounter killCounter,
             WaveDirector waveDirector,
-            GameObject healthCellsRoot,
+            GameObject healthBarRoot,
             Slider xpSlider,
             Text levelLabel,
             Text timerLabel,
             Text herbLabel,
             Text crystalLabel,
             Text essenceLabel,
-            Text buildLabel,
+            GameObject buildSlotsRoot,
             Text killLabel,
-            Text waveLabel)
+            Text waveLabel,
+            Text capacityLabel = null)
         {
             health = playerHealth;
             xp = playerXp;
@@ -55,22 +66,39 @@ namespace Alchemist.UI
             kills = killCounter;
             waves = waveDirector;
             
-            // Получаем только Image компоненты из дочерних объектов (Cell_0, Cell_1, ...)
-            if (healthCellsRoot != null)
+            if (healthBarRoot != null)
             {
-                var cellImages = new System.Collections.Generic.List<Image>();
-                for (var i = 0; i < healthCellsRoot.transform.childCount; i++)
+                var list = new System.Collections.Generic.List<Image>();
+                for (int i = 0; i < healthBarRoot.transform.childCount; i++)
                 {
-                    var child = healthCellsRoot.transform.GetChild(i);
+                    var child = healthBarRoot.transform.GetChild(i);
                     var img = child.GetComponent<Image>();
-                    if (img != null && child.name.StartsWith("Cell_"))
-                        cellImages.Add(img);
+                    if (img != null && child.name.StartsWith("Seg_"))
+                        list.Add(img);
                 }
-                healthCells = cellImages.ToArray();
+                healthCells = list.ToArray();
             }
             else
             {
                 healthCells = new Image[0];
+            }
+
+            if (healthBarRoot != null)
+            {
+                var borderList = new System.Collections.Generic.List<Image>();
+                foreach (Transform child in healthBarRoot.transform)
+                {
+                    if (child.name.StartsWith("Border_"))
+                    {
+                        var img = child.GetComponent<Image>();
+                        if (img != null) borderList.Add(img);
+                    }
+                }
+                borderImages = borderList.ToArray();
+            }
+            else
+            {
+                borderImages = new Image[0];
             }
             
             xpBar = xpSlider;
@@ -79,9 +107,35 @@ namespace Alchemist.UI
             herbText = herbLabel;
             crystalText = crystalLabel;
             essenceText = essenceLabel;
-            buildText = buildLabel;
             killText = killLabel;
             waveText = waveLabel;
+            capacityText = capacityLabel;
+
+            if (buildSlotsRoot != null)
+            {
+                var slotsList = new System.Collections.Generic.List<BuildSlotUI>();
+                for (int i = 0; i < buildSlotsRoot.transform.childCount; i++)
+                {
+                    var child = buildSlotsRoot.transform.GetChild(i);
+                    var slot = new BuildSlotUI();
+                    slot.diamondBg = child.GetComponent<Image>();
+                    
+                    var iconTrans = child.Find("Icon");
+                    if (iconTrans != null)
+                        slot.potionIcon = iconTrans.GetComponent<Image>();
+                        
+                    var txtTrans = child.Find("LevelText");
+                    if (txtTrans != null)
+                        slot.levelText = txtTrans.GetComponent<Text>();
+                        
+                    slotsList.Add(slot);
+                }
+                buildSlots = slotsList.ToArray();
+            }
+            else
+            {
+                buildSlots = new BuildSlotUI[0];
+            }
 
             health.OnHealthChanged += UpdateHealth;
             xp.OnXpChanged += UpdateXp;
@@ -100,6 +154,23 @@ namespace Alchemist.UI
             UpdateBuild();
             UpdateKills(kills != null ? kills.Count : 0);
             UpdateWave(waves != null ? waves.CurrentWave : 1, waves != null ? waves.WaveTitle : "");
+
+            if (healthBarRoot != null)
+            {
+                var shieldGo = new GameObject("ShieldTextLabel", typeof(RectTransform));
+                shieldGo.transform.SetParent(healthBarRoot.transform, false);
+                var rt = shieldGo.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(1.02f, 0f);
+                rt.anchorMax = new Vector2(1.5f, 1.0f);
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+                shieldTextLabel = shieldGo.AddComponent<Text>();
+                shieldTextLabel.font = levelText != null ? levelText.font : UIFont.Legacy;
+                shieldTextLabel.fontSize = 14;
+                shieldTextLabel.fontStyle = FontStyle.Bold;
+                shieldTextLabel.alignment = TextAnchor.MiddleLeft;
+                shieldTextLabel.color = new Color(0.2f, 0.75f, 1f);
+            }
         }
 
         void Update()
@@ -127,12 +198,55 @@ namespace Alchemist.UI
 
         void UpdateHealth(float current, float max)
         {
-            // Обновляем видимость ячеек. При дробном здоровье показываем потерю сразу.
-            var filledCells = current > 0f ? Mathf.Max(1, Mathf.FloorToInt(current)) : 0;
-            filledCells = Mathf.Clamp(filledCells, 0, healthCells.Length);
-            for (var i = 0; i < healthCells.Length; i++)
+            if (healthCells == null || healthCells.Length == 0)
+                return;
+
+            int totalSegments = healthCells.Length;
+            float hpPerSegment = max / totalSegments;
+            
+            float currentHp = current;
+            float currentShield = health != null ? health.Shield : 0f;
+
+            for (int i = 0; i < totalSegments; i++)
             {
-                healthCells[i].enabled = i < filledCells;
+                float segmentStartHp = i * hpPerSegment;
+                float segmentEndHp = (i + 1) * hpPerSegment;
+                var img = healthCells[i];
+
+                if (currentHp >= segmentEndHp)
+                {
+                    img.color = new Color(0.85f, 0.2f, 0.25f);
+                }
+                else if (currentHp > segmentStartHp)
+                {
+                    img.color = new Color(0.85f, 0.2f, 0.25f);
+                }
+                else if (currentHp + currentShield >= segmentEndHp)
+                {
+                    img.color = new Color(0.2f, 0.75f, 1f);
+                }
+                else if (currentHp + currentShield > segmentStartHp)
+                {
+                    img.color = new Color(0.2f, 0.75f, 1f);
+                }
+                else
+                {
+                    img.color = new Color(0.1f, 0.12f, 0.15f, 0.9f);
+                }
+            }
+
+            if (borderImages != null)
+            {
+                Color borderCol = currentShield > 0f ? new Color(0.2f, 0.75f, 1f, 0.9f) : new Color(0.25f, 0.32f, 0.45f, 0.7f);
+                foreach (var img in borderImages)
+                {
+                    if (img != null) img.color = borderCol;
+                }
+            }
+
+            if (shieldTextLabel != null)
+            {
+                shieldTextLabel.text = currentShield > 0f ? $"ЩИТ: +{Mathf.CeilToInt(currentShield)}" : "";
             }
         }
 
@@ -145,9 +259,10 @@ namespace Alchemist.UI
             }
 
             if (levelText != null)
-                levelText.text = $"Уровень {level}";
+                levelText.text = $"🌟 Уровень {level}";
 
             UpdateBuild();
+            UpdateIngredients();
         }
 
         void UpdateIngredients()
@@ -155,34 +270,72 @@ namespace Alchemist.UI
             if (inventory == null)
                 return;
 
-            if (herbText != null) herbText.text = $"Трава: {inventory.GetCount(IngredientType.Herb)}";
-            if (crystalText != null) crystalText.text = $"Кристалл: {inventory.GetCount(IngredientType.Crystal)}";
-            if (essenceText != null) essenceText.text = $"Эссенция: {inventory.GetCount(IngredientType.Essence)}";
+            if (herbText != null) herbText.text = inventory.GetCount(IngredientType.Herb).ToString();
+            if (crystalText != null) crystalText.text = inventory.GetCount(IngredientType.Crystal).ToString();
+            if (essenceText != null) essenceText.text = inventory.GetCount(IngredientType.Essence).ToString();
+
+            if (capacityText != null)
+            {
+                int total = 0;
+                for (int i = 0; i < 3; i++)
+                    total += inventory.GetCount((IngredientType)i);
+                capacityText.text = $"СУМКА: {total}/{inventory.MaxCapacity}";
+            }
         }
 
         void UpdateBuild()
         {
-            if (build == null || buildText == null)
+            if (build == null || buildSlots == null)
                 return;
 
-            var summary = "Билд: ";
-            var any = false;
-            foreach (var type in build.GetActivePotions())
+            var active = build.GetActivePotions();
+            int index = 0;
+
+            foreach (var type in active)
             {
+                if (index >= buildSlots.Length)
+                    break;
+
+                var slot = buildSlots[index];
                 var level = build.GetLevel(type);
-                var def = build.GetDefinition(type);
-                var name = def != null ? def.displayName : type.ToString();
-                summary += any ? $", {name} {level}" : $"{name} {level}";
-                any = true;
+                var color = PotionVisuals.GetColor(type);
+
+                slot.diamondBg.sprite = Alchemist.Utils.SpriteFactory.CreateDiamondSprite(Color.white, new Color(color.r, color.g, color.b, 0.45f));
+                slot.diamondBg.color = Color.white;
+
+                if (slot.potionIcon != null)
+                {
+                    slot.potionIcon.gameObject.SetActive(true);
+                    slot.potionIcon.sprite = Alchemist.Utils.SpriteFactory.CreatePotionSprite(type, color);
+                }
+
+                if (slot.levelText != null)
+                {
+                    slot.levelText.text = level.ToString();
+                    slot.levelText.color = Color.white;
+                }
+
+                index++;
             }
 
-            buildText.text = any ? summary : "Билд: Огненный флакон 1";
+            // Clear remaining slots
+            for (int i = index; i < buildSlots.Length; i++)
+            {
+                var slot = buildSlots[i];
+                slot.diamondBg.sprite = Alchemist.Utils.SpriteFactory.CreateDiamondSprite(new Color(0.25f, 0.32f, 0.45f, 0.4f), new Color(0f, 0f, 0f, 0.25f));
+                
+                if (slot.potionIcon != null)
+                    slot.potionIcon.gameObject.SetActive(false);
+
+                if (slot.levelText != null)
+                    slot.levelText.text = "";
+            }
         }
 
         void UpdateKills(int count)
         {
             if (killText != null)
-                killText.text = $"Убийств: {count}";
+                killText.text = $"УБИЙСТВ: {count}";
         }
 
         void UpdateWave(int wave, string title)
