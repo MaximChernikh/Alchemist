@@ -6,6 +6,7 @@ namespace Alchemist.Core
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
+        public static bool PendingRestart { get; set; }
 
         public GameState State { get; private set; } = GameState.Hub;
 
@@ -72,7 +73,7 @@ namespace Alchemist.Core
         public void RestartRun()
         {
             Time.timeScale = 1f;
-            State = GameState.Hub;
+            PendingRestart = true;
             var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
             if (activeScene.buildIndex >= 0)
             {

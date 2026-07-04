@@ -1,3 +1,4 @@
+using Alchemist.Combat;
 using Alchemist.Core;
 using Alchemist.Enemies;
 using Alchemist.Pickups;
@@ -18,6 +19,9 @@ namespace Alchemist.Core
         PlayerController controller;
         PotionUpgradeDatabase database;
         HubPortal portal;
+        RunTimer runTimer;
+        WaveDirector waveDirector;
+        KillCounter killCounter;
 
         public void Initialize(
             EnemySpawner enemySpawner,
@@ -28,7 +32,10 @@ namespace Alchemist.Core
             PlayerBuild playerBuild,
             PlayerController playerController,
             PotionUpgradeDatabase upgradeDatabase,
-            HubPortal hubPortal)
+            HubPortal hubPortal,
+            RunTimer timer,
+            WaveDirector waves,
+            KillCounter kills)
         {
             spawner = enemySpawner;
             mapIngredients = ingredientSpawner;
@@ -39,6 +46,9 @@ namespace Alchemist.Core
             controller = playerController;
             database = upgradeDatabase;
             portal = hubPortal;
+            runTimer = timer;
+            waveDirector = waves;
+            killCounter = kills;
 
             if (GameManager.Instance != null)
             {
@@ -62,6 +72,10 @@ namespace Alchemist.Core
 
         void BeginRun()
         {
+            runTimer?.ResetTimer();
+            waveDirector?.ResetForNewRun();
+            killCounter?.Reset();
+
             spawner?.SetActive(true);
             spawner?.ResetForNewRun();
             mapIngredients?.SetActive(true);
@@ -82,6 +96,13 @@ namespace Alchemist.Core
             mapIngredients?.ClearPickups();
             mapIngredients?.PopulateHub(10, 12f);
             portal?.SetVisible(true);
+
+            foreach (var obj in FindObjectsByType<XPPickup>(FindObjectsInactive.Exclude))
+                Destroy(obj.gameObject);
+            foreach (var obj in FindObjectsByType<Projectile>(FindObjectsInactive.Exclude))
+                Destroy(obj.gameObject);
+            foreach (var obj in FindObjectsByType<PoisonCloudVfx>(FindObjectsInactive.Exclude))
+                Destroy(obj.gameObject);
 
             if (player != null)
                 player.position = Vector3.zero;
