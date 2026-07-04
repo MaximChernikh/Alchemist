@@ -6,34 +6,67 @@ namespace Alchemist.Pickups
 {
     public class MapIngredientSpawner : MonoBehaviour
     {
-        [SerializeField] int initialCount = 22;
-        [SerializeField] int maxOnMap = 28;
-        [SerializeField] float respawnInterval = 35f;
         [SerializeField] float arenaHalfSize = 36f;
 
         GameObject ingredientTemplate;
-        float respawnTimer;
+        GameObject heartTemplate;
+        GameObject chestTemplate;
+        GameObject destructibleTemplate;
         bool active;
 
-        public void Initialize(GameObject template)
+        void Start()
+        {
+            arenaHalfSize = GameBootstrap.ArenaHalfSize - 4f;
+        }
+
+        public void Initialize(GameObject template, GameObject heart, GameObject chest, GameObject destructible)
         {
             ingredientTemplate = template;
+            heartTemplate = heart;
+            chestTemplate = chest;
+            destructibleTemplate = destructible;
         }
 
         public void SetActive(bool value) => active = value;
 
         public void ClearPickups()
         {
-            var pickups = FindObjectsByType<IngredientPickup>(FindObjectsSortMode.None);
+            var pickups = FindObjectsByType<IngredientPickup>(FindObjectsInactive.Exclude);
             foreach (var pickup in pickups)
                 Destroy(pickup.gameObject);
+
+            var hearts = FindObjectsByType<HeartPickup>(FindObjectsInactive.Exclude);
+            foreach (var h in hearts)
+                Destroy(h.gameObject);
+
+            var chests = FindObjectsByType<ChestPickup>(FindObjectsInactive.Exclude);
+            foreach (var c in chests)
+                Destroy(c.gameObject);
+
+            var obstacles = FindObjectsByType<DestructibleObstacle>(FindObjectsInactive.Exclude);
+            foreach (var o in obstacles)
+                Destroy(o.gameObject);
         }
 
         public void PopulateArena()
         {
             ClearPickups();
-            for (var i = 0; i < initialCount; i++)
-                SpawnRandom();
+            for (var i = 0; i < 15; i++) // Spawn slightly more destructibles (15) since map ingredients are gone!
+                SpawnDestructible();
+        }
+
+        void SpawnDestructible()
+        {
+            if (destructibleTemplate == null)
+                return;
+
+            var pos = new Vector3(
+                Random.Range(-arenaHalfSize + 3f, arenaHalfSize - 3f),
+                Random.Range(-arenaHalfSize + 3f, arenaHalfSize - 3f),
+                0f);
+
+            var go = Instantiate(destructibleTemplate, pos, Quaternion.identity);
+            go.SetActive(true);
         }
 
         public void PopulateHub(int count, float radius)
@@ -47,20 +80,7 @@ namespace Alchemist.Pickups
 
         void Update()
         {
-            if (!active || GameManager.Instance == null || !GameManager.Instance.IsPlaying)
-                return;
-
-            respawnTimer -= Time.deltaTime;
-            if (respawnTimer > 0f)
-                return;
-
-            respawnTimer = respawnInterval;
-            var current = FindObjectsByType<IngredientPickup>(FindObjectsSortMode.None).Length;
-            if (current >= maxOnMap)
-                return;
-
-            SpawnRandom();
-            SpawnRandom();
+            // Do not spawn random ingredients over time during the run
         }
 
         void SpawnRandom()
@@ -77,10 +97,31 @@ namespace Alchemist.Pickups
             if (ingredientTemplate == null)
                 return;
 
-            var type = (IngredientType)Random.Range(0, 3);
-            var go = Instantiate(ingredientTemplate, position, Quaternion.identity);
-            go.SetActive(true);
-            go.GetComponent<IngredientPickup>()?.SetType(type);
+            var gm = GameManager.Instance;
+            bool forceIngredient = gm == null || gm.IsHub;
+
+            var roll = Random.value;
+            if (!forceIngredient && roll < 0.05f) // 5% chance
+            {
+                var pickRoll = Random.value;
+                if (pickRoll < 0.4f && heartTemplate != null) // 2% Heart
+                {
+                    var go = Instantiate(heartTemplate, position, Quaternion.identity);
+                    go.SetActive(true);
+                }
+                else if (chestTemplate != null) // 3% Chest
+                {
+                    var go = Instantiate(chestTemplate, position, Quaternion.identity);
+                    go.SetActive(true);
+                }
+            }
+            else
+            {
+                var type = (IngredientType)Random.Range(0, 3);
+                var go = Instantiate(ingredientTemplate, position, Quaternion.identity);
+                go.SetActive(true);
+                go.GetComponent<IngredientPickup>()?.SetType(type);
+            }
         }
     }
 }

@@ -9,7 +9,13 @@ namespace Alchemist.Pickups
         [SerializeField] float magnetSpeed = 8f;
         [SerializeField] float collectRadius = 0.35f;
 
-        Transform player;
+        protected Transform player;
+
+        /// <summary>
+        /// If true, pickup is active during Hub state as well as Playing.
+        /// Override in subclass to allow hub collection (e.g. ingredients).
+        /// </summary>
+        protected virtual bool ActiveInHub => false;
 
         protected virtual void Start()
         {
@@ -20,7 +26,8 @@ namespace Alchemist.Pickups
 
         protected virtual void Update()
         {
-            if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)
+            var gm = GameManager.Instance;
+            if (gm != null && !gm.IsPlaying && !(ActiveInHub && gm.IsHub))
                 return;
 
             if (player == null)
@@ -31,15 +38,19 @@ namespace Alchemist.Pickups
 
             if (dist <= collectRadius)
             {
-                OnCollected(player);
-                Destroy(gameObject);
+                if (OnCollected(player))
+                {
+                    Destroy(gameObject);
+                }
                 return;
             }
 
-            if (dist <= magnetRadius)
+            if (dist <= magnetRadius && CanMagnetize)
                 transform.position += toPlayer.normalized * (magnetSpeed * Time.deltaTime);
         }
 
-        protected abstract void OnCollected(Transform playerTransform);
+        protected virtual bool CanMagnetize => true;
+
+        protected abstract bool OnCollected(Transform playerTransform);
     }
 }
