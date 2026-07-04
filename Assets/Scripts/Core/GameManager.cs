@@ -6,6 +6,7 @@ namespace Alchemist.Core
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
+        public static bool PendingRestart { get; set; }
 
         public GameState State { get; private set; } = GameState.Hub;
 
@@ -72,8 +73,27 @@ namespace Alchemist.Core
         public void RestartRun()
         {
             Time.timeScale = 1f;
-            UnityEngine.SceneManagement.SceneManager.LoadScene(
-                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            PendingRestart = true;
+            var activeScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (activeScene.buildIndex >= 0)
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.buildIndex);
+            }
+            else if (!string.IsNullOrEmpty(activeScene.path))
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.path);
+            }
+            else
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadScene(activeScene.name);
+            }
         }
+
+        void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
+        }
+
     }
 }

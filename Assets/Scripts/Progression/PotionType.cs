@@ -5,7 +5,9 @@ namespace Alchemist.Progression
         FireFlask,
         PoisonCloud,
         IceDraught,
-        HealSip,
-        SpeedElixir
+        ShieldPotion,
+        Shockwave,
+        SpeedElixir,
+        HealSip
     }
 }

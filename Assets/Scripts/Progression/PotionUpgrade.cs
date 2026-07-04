@@ -34,10 +34,14 @@ namespace Alchemist.Progression
                     return $"Урон: {GetDamage(level):0}  |  Снарядов: {GetProjectileCount(level)}  |  КД: {GetCooldown(level):0.0}с";
                 case PotionType.PoisonCloud:
                     return $"Урон: {GetDamage(level):0}  |  Радиус: {GetRadius(level):0.0}  |  КД: {GetCooldown(level):0.0}с";
-                case PotionType.HealSip:
-                    return $"Регенерация: {GetDamage(level) * 0.1f:0.0} HP/с";
+                case PotionType.ShieldPotion:
+                    return $"Защитный щит (1 удар)  |  Перезарядка: {GetCooldown(level):0.0}с";
+                case PotionType.Shockwave:
+                    return $"Урон: {GetDamage(level):0}  |  Радиус: {GetRadius(level):0.0}  |  КД: {GetCooldown(level):0.0}с";
                 case PotionType.SpeedElixir:
                     return $"Скорость: +{level * 10}%  |  Быстрее атаки";
+                case PotionType.HealSip:
+                    return $"Регенерация: +{GetDamage(level) * 0.05f:0.00} HP/сек";
                 default:
                     return string.Empty;
             }

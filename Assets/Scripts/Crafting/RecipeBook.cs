@@ -21,7 +21,8 @@ namespace Alchemist.Crafting
             new() { first = IngredientType.Essence, second = IngredientType.Herb, result = PotionType.FireFlask, hint = "Essence + Herb" },
             new() { first = IngredientType.Herb, second = IngredientType.Essence, result = PotionType.PoisonCloud, hint = "Herb + Essence" },
             new() { first = IngredientType.Crystal, second = IngredientType.Herb, result = PotionType.IceDraught, hint = "Crystal + Herb" },
-            new() { first = IngredientType.Herb, second = IngredientType.Crystal, result = PotionType.HealSip, hint = "Herb + Crystal" },
+            new() { first = IngredientType.Herb, second = IngredientType.Crystal, result = PotionType.ShieldPotion, hint = "Herb + Crystal" },
+            new() { first = IngredientType.Crystal, second = IngredientType.Essence, result = PotionType.Shockwave, hint = "Crystal + Essence" },
             new() { first = IngredientType.Essence, second = IngredientType.Crystal, result = PotionType.SpeedElixir, hint = "Essence + Crystal" }
         };
 

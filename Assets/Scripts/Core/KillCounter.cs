@@ -13,5 +13,11 @@ namespace Alchemist.Core
             Count++;
             OnKillCountChanged?.Invoke(Count);
         }
+
+        public void Reset()
+        {
+            Count = 0;
+            OnKillCountChanged?.Invoke(Count);
+        }
     }
 }

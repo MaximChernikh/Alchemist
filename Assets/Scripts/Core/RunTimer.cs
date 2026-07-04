@@ -33,6 +33,12 @@ namespace Alchemist.Core
             }
         }
 
+        public void ResetTimer()
+        {
+            RemainingSeconds = durationSeconds;
+            enabled = true;
+        }
+
         public static string FormatTime(float seconds)
         {
             var total = Mathf.Max(0, Mathf.CeilToInt(seconds));

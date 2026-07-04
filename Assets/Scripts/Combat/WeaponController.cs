@@ -3,6 +3,7 @@ using Alchemist.Core;
 using Alchemist.Enemies;
 using Alchemist.Player;
 using Alchemist.Progression;
+using Alchemist.Utils;
 using UnityEngine;
 
 namespace Alchemist.Combat
@@ -15,6 +16,7 @@ namespace Alchemist.Combat
         PlayerBuild build;
         GameObject poisonVfxPrefab;
         readonly Dictionary<PotionType, float> nextFireTimes = new();
+        float lastShieldRechargeTime;
 
         public void Initialize(Transform player, PlayerBuild playerBuild, GameObject projectileTemplate, GameObject poisonVfxTemplate = null)
         {
@@ -48,6 +50,12 @@ namespace Alchemist.Combat
                     case PotionType.PoisonCloud:
                         FireArea(type, def, level);
                         break;
+                    case PotionType.ShieldPotion:
+                        RechargeShield(def, level);
+                        break;
+                    case PotionType.Shockwave:
+                        CastShockwave(def, level);
+                        break;
                 }
             }
         }
@@ -79,6 +87,8 @@ namespace Alchemist.Combat
             if (!CanFire(type, def.GetCooldown(level)))
                 return;
 
+            GameVfxManager.EnsureExists();
+
             var hits = Physics2D.OverlapCircleAll(playerTransform.position, def.GetRadius(level), GameLayers.EnemyMask);
             foreach (var hit in hits)
             {
@@ -94,9 +104,9 @@ namespace Alchemist.Combat
             if (poisonVfxPrefab == null || playerTransform == null)
                 return;
 
-            var vfx = Instantiate(poisonVfxPrefab, playerTransform.position, Quaternion.identity);
-            vfx.SetActive(true);
-            vfx.GetComponent<PoisonCloudVfx>()?.Play(radius, new Color(0.35f, 0.9f, 0.35f, 0.5f));
+            var prefabComp = poisonVfxPrefab.GetComponent<PoisonCloudVfx>();
+            var vfx = PoisonCloudVfx.Spawn(prefabComp, playerTransform.position);
+            vfx.Play(radius, new Color(0.35f, 0.9f, 0.35f, 0.5f));
         }
 
         bool CanFire(PotionType type, float cooldown)
@@ -113,26 +123,69 @@ namespace Alchemist.Combat
 
         void SpawnProjectile(Vector2 direction, float damage, bool slow)
         {
-            var go = Instantiate(projectilePrefab, playerTransform.position, Quaternion.identity);
-            go.SetActive(true);
-
+            var prefabComp = projectilePrefab.GetComponent<Projectile>();
+            var projectile = Projectile.Spawn(prefabComp, playerTransform.position, Quaternion.identity);
+            
+            var go = projectile.gameObject;
             if (slow && go.TryGetComponent<SpriteRenderer>(out var sr))
                 sr.color = new Color(0.4f, 0.85f, 1f);
+            else if (!slow && go.TryGetComponent<SpriteRenderer>(out sr))
+                sr.color = Color.white;
 
-            var projectile = go.GetComponent<Projectile>();
             projectile.Initialize(direction, damage, slow);
+        }
+
+        void RechargeShield(PotionUpgrade def, int level)
+        {
+            float cooldown = def.GetCooldown(level);
+            if (playerTransform != null && playerTransform.TryGetComponent<PlayerHealth>(out var health))
+            {
+                if (health.ShieldPoints < health.MaxShieldPoints && Time.time >= lastShieldRechargeTime + cooldown)
+                {
+                    health.AddShield(1);
+                    lastShieldRechargeTime = Time.time;
+                }
+            }
+        }
+
+        void CastShockwave(PotionUpgrade def, int level)
+        {
+            if (!CanFire(PotionType.Shockwave, def.GetCooldown(level)))
+                return;
+
+            GameVfxManager.EnsureExists();
+
+            var hits = Physics2D.OverlapCircleAll(playerTransform.position, def.GetRadius(level), GameLayers.EnemyMask);
+            foreach (var hit in hits)
+            {
+                if (hit.TryGetComponent<Enemy>(out var enemy))
+                {
+                    var away = (enemy.transform.position - playerTransform.position).normalized;
+                    if (away.sqrMagnitude < 0.01f)
+                        away = Random.insideUnitCircle.normalized;
+
+                    enemy.TakeDamage(def.GetDamage(level));
+                    enemy.GetComponent<EnemyAI>()?.ApplyKnockback(away, 12f, 0.25f);
+                }
+            }
+
+            if (poisonVfxPrefab != null)
+            {
+                var prefabComp = poisonVfxPrefab.GetComponent<PoisonCloudVfx>();
+                var vfx = PoisonCloudVfx.Spawn(prefabComp, playerTransform.position);
+                vfx.Play(def.GetRadius(level), new Color(0.3f, 0.8f, 1f, 0.5f));
+            }
         }
 
         List<Transform> FindEnemies()
         {
-            var enemies = GameObject.FindGameObjectsWithTag("Enemy");
-            var list = new List<Transform>(enemies.Length);
+            var all = EnemyRegistry.All;
+            var list = new List<Transform>(all.Count);
 
-            foreach (var enemy in enemies)
+            for (var i = 0; i < all.Count; i++)
             {
-                if (enemy == null)
-                    continue;
-                list.Add(enemy.transform);
+                if (all[i] != null)
+                    list.Add(all[i]);
             }
 
             list.Sort((a, b) =>

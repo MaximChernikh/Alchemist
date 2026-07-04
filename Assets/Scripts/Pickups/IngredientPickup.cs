@@ -1,3 +1,4 @@
+using Alchemist.Core;
 using Alchemist.Player;
 using Alchemist.Progression;
 using Alchemist.Utils;
@@ -5,19 +6,20 @@ using UnityEngine;
 
 namespace Alchemist.Pickups
 {
-    public class IngredientPickup : MonoBehaviour
+    public class IngredientPickup : PickupBase
     {
         [SerializeField] IngredientType ingredientType = IngredientType.Herb;
-        [SerializeField] float magnetRadius = 2.5f;
-        [SerializeField] float magnetSpeed = 8f;
-        [SerializeField] float collectRadius = 0.35f;
 
-        Transform player;
         SpriteRenderer spriteRenderer;
+        Transform visualChild;
+        float particleTimer;
 
         static readonly Color HerbColor = new(0.2f, 0.85f, 0.3f);
         static readonly Color CrystalColor = new(0.3f, 0.6f, 1f);
         static readonly Color EssenceColor = new(1f, 0.5f, 0.1f);
+
+        /// <summary>Ingredients can be picked up in Hub for crafting.</summary>
+        protected override bool ActiveInHub => true;
 
         void Awake()
         {
@@ -30,19 +32,63 @@ namespace Alchemist.Pickups
             ApplyVisual();
         }
 
-        void Start()
+        protected override void Start()
         {
+            var visualGo = new GameObject("Visual");
+            visualGo.transform.SetParent(transform, false);
+            visualChild = visualGo.transform;
+
+            var parentSR = GetComponent<SpriteRenderer>();
+            if (parentSR != null)
+            {
+                var childSR = visualGo.AddComponent<SpriteRenderer>();
+                childSR.sprite = parentSR.sprite;
+                childSR.color = parentSR.color;
+                childSR.sortingOrder = parentSR.sortingOrder;
+                spriteRenderer = childSR;
+                Destroy(parentSR);
+            }
+
+            var shadowGo = new GameObject("Shadow");
+            shadowGo.transform.SetParent(transform, false);
+            shadowGo.transform.localPosition = new Vector3(0f, -0.2f, 0f);
+            var shadowSR = shadowGo.AddComponent<SpriteRenderer>();
+            shadowSR.sprite = SpriteFactory.CreateShadow(new Color(0f, 0f, 0f, 0.45f), 16, 8);
+            shadowSR.sortingOrder = 1;
+
+            base.Start();
             ApplyVisual();
-            var playerObj = GameObject.FindGameObjectWithTag("Player");
-            if (playerObj != null)
-                player = playerObj.transform;
         }
 
-        void ApplyVisual()
+        protected override void Update()
         {
-            if (spriteRenderer == null)
+            base.Update();
+
+            var gm = GameManager.Instance;
+            if (gm != null && !gm.IsPlaying && !(ActiveInHub && gm.IsHub))
                 return;
 
+            if (visualChild != null)
+            {
+                visualChild.localPosition = new Vector3(0f, Mathf.Sin(Time.time * 4f) * 0.15f, 0f);
+                visualChild.localScale = Vector3.one * (1f + Mathf.Sin(Time.time * 5f) * 0.12f);
+            }
+
+            EmitGlowParticles();
+        }
+
+        void EmitGlowParticles()
+        {
+            particleTimer -= Time.deltaTime;
+            if (particleTimer <= 0f)
+            {
+                particleTimer = Random.Range(0.6f, 1.2f);
+                CreateGlowParticle();
+            }
+        }
+
+        void CreateGlowParticle()
+        {
             var color = ingredientType switch
             {
                 IngredientType.Herb => HerbColor,
@@ -50,32 +96,43 @@ namespace Alchemist.Pickups
                 _ => EssenceColor
             };
 
-            spriteRenderer.sprite = SpriteFactory.CreateCircle(color, 24, 32f);
+            var p = new GameObject("GlowParticle");
+            p.transform.position = transform.position + (Vector3)(Random.insideUnitCircle * 0.3f);
+            p.transform.localScale = Vector3.one * Random.Range(0.1f, 0.2f);
+
+            var sr = p.AddComponent<SpriteRenderer>();
+            sr.sprite = SpriteFactory.CreateCircle(color, 8, 32f);
+            sr.color = color;
+            sr.sortingOrder = 2;
+
+            var behavior = p.AddComponent<GlowParticleBehavior>();
+            behavior.color = color;
+        }
+
+        void ApplyVisual()
+        {
+            if (spriteRenderer == null)
+                return;
+
+            spriteRenderer.sprite = SpriteFactory.CreateIngredientSprite(ingredientType, 32f, true);
             spriteRenderer.color = Color.white;
         }
 
-        void Update()
+        protected override bool CanMagnetize
         {
-            var gm = Core.GameManager.Instance;
-            if (gm != null && !gm.IsPlaying && !gm.IsHub)
-                return;
-
-            if (player == null)
-                return;
-
-            var toPlayer = player.position - transform.position;
-            var dist = toPlayer.magnitude;
-
-            if (dist <= collectRadius)
+            get
             {
-                if (player.TryGetComponent<PlayerInventory>(out var inventory))
-                    inventory.AddIngredient(ingredientType);
-                Destroy(gameObject);
-                return;
+                if (player == null) return false;
+                var inv = player.GetComponent<PlayerInventory>();
+                return inv == null || inv.TotalCount < inv.MaxCapacity;
             }
+        }
 
-            if (dist <= magnetRadius)
-                transform.position += toPlayer.normalized * (magnetSpeed * Time.deltaTime);
+        protected override bool OnCollected(Transform playerTransform)
+        {
+            if (playerTransform.TryGetComponent<PlayerInventory>(out var inventory))
+                return inventory.AddIngredient(ingredientType);
+            return false;
         }
     }
 }

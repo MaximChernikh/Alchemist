@@ -9,34 +9,44 @@ namespace Alchemist.UI
         GameObject panelRoot;
         Button restartButton;
         Button hubButton;
+        GameManager gameManager;
 
-        public void Initialize(GameObject root, Button restart, Button hub)
+        public void Initialize(GameObject root, Button restart, Button hub, GameManager gameManager)
         {
             panelRoot = root;
             restartButton = restart;
             hubButton = hub;
-            restartButton.onClick.AddListener(() => GameManager.Instance?.RestartRun());
+            this.gameManager = gameManager;
+
+            restartButton.onClick.AddListener(() =>
+            {
+                panelRoot.SetActive(false);
+                gameManager?.RestartRun();
+            });
+
             hubButton.onClick.AddListener(() =>
             {
                 panelRoot.SetActive(false);
-                GameManager.Instance?.ReturnToHub();
+                gameManager?.ReturnToHub();
             });
             panelRoot.SetActive(false);
 
-            if (GameManager.Instance != null)
-                GameManager.Instance.OnStateChanged += HandleStateChanged;
+            if (this.gameManager != null)
+            {
+                this.gameManager.OnStateChanged += HandleStateChanged;
+                HandleStateChanged(this.gameManager.State);
+            }
         }
 
         void OnDestroy()
         {
-            if (GameManager.Instance != null)
-                GameManager.Instance.OnStateChanged -= HandleStateChanged;
+            if (gameManager != null)
+                gameManager.OnStateChanged -= HandleStateChanged;
         }
 
         void HandleStateChanged(GameState state)
         {
-            if (state == GameState.GameOver)
-                panelRoot.SetActive(true);
+            panelRoot.SetActive(state == GameState.GameOver);
         }
     }
 }

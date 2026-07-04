@@ -25,6 +25,13 @@ namespace Alchemist.Core
             "Идеальная формула"
         };
 
+        public void ResetForNewRun()
+        {
+            CurrentWave = 1;
+            WaveTitle = WaveTitles[0];
+            waveTimer = 0f;
+        }
+
         void Update()
         {
             if (GameManager.Instance != null && !GameManager.Instance.IsPlaying)

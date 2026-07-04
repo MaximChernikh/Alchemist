@@ -51,16 +51,10 @@ namespace Alchemist.Progression
             regenPerSecond = 0f;
             speedBonus = 0f;
 
-            if (potionLevels.TryGetValue(PotionType.HealSip, out var healLevel) && healLevel > 0)
-            {
-                var def = GetDefinition(PotionType.HealSip);
-                regenPerSecond = def != null ? def.GetDamage(healLevel) * 0.1f : healLevel;
-            }
-
             if (potionLevels.TryGetValue(PotionType.SpeedElixir, out var speedLevel) && speedLevel > 0)
             {
                 var def = GetDefinition(PotionType.SpeedElixir);
-                speedBonus = def != null ? 0.1f * speedLevel : 0.1f * speedLevel;
+                speedBonus = def != null ? 0.06f * speedLevel : 0.06f * speedLevel;
             }
         }
 

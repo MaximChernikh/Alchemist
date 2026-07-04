@@ -12,13 +12,34 @@ namespace Alchemist.Player
 
         public int GetCount(IngredientType type) => ingredientCounts[(int)type];
 
-        public void AddIngredient(IngredientType type, int amount = 1)
+        public int MaxCapacity => 8 + (GetComponent<PlayerXP>()?.Level - 1 ?? 0) * 2;
+
+        public int TotalCount
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < 3; i++)
+                    total += ingredientCounts[i];
+                return total;
+            }
+        }
+
+        public bool AddIngredient(IngredientType type, int amount = 1)
         {
             if (amount <= 0)
-                return;
+                return false;
+
+            int total = 0;
+            for (int i = 0; i < 3; i++)
+                total += ingredientCounts[i];
+
+            if (total + amount > MaxCapacity)
+                return false;
 
             ingredientCounts[(int)type] += amount;
             OnIngredientsChanged?.Invoke();
+            return true;
         }
 
         public bool HasAny(IngredientType type) => ingredientCounts[(int)type] > 0;

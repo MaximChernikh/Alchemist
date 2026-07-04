@@ -22,6 +22,7 @@ namespace Alchemist.UI
         PlayerController playerController;
         PlayerXP playerXp;
         System.Collections.Generic.List<PotionUpgrade> currentChoices = new();
+        bool skipNextShow = false;
 
         public void Initialize(
             GameObject root,
@@ -57,16 +58,29 @@ namespace Alchemist.UI
             panelRoot.SetActive(false);
         }
 
+        private Coroutine animateCoroutine;
+
         public void Show()
         {
+            if (skipNextShow)
+            {
+                skipNextShow = false;
+                return;
+            }
+
             currentChoices = upgradePool.RollChoices();
             if (currentChoices.Count == 0)
             {
+                panelRoot.SetActive(false);
                 GameManager.Instance?.ResumePlaying();
+                skipNextShow = true;
+                playerXp?.CheckPendingLevelUp();
                 return;
             }
 
             panelRoot.SetActive(true);
+            if (animateCoroutine != null) StopCoroutine(animateCoroutine);
+            animateCoroutine = StartCoroutine(AnimateOpen());
 
             for (var i = 0; i < choiceButtons.Length; i++)
             {
@@ -91,14 +105,40 @@ namespace Alchemist.UI
             }
         }
 
+        System.Collections.IEnumerator AnimateOpen()
+        {
+            float elapsed = 0f;
+            float duration = 0.15f;
+            panelRoot.transform.localScale = Vector3.one * 0.85f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = elapsed / duration;
+                t = Mathf.Sin(t * Mathf.PI * 0.5f);
+                panelRoot.transform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1f, t);
+                yield return null;
+            }
+            panelRoot.transform.localScale = Vector3.one;
+        }
+
         void SelectChoice(int index)
         {
             if (index < 0 || index >= currentChoices.Count)
                 return;
 
             var upgrade = currentChoices[index];
-            build.ApplyUpgrade(upgrade);
-            playerController.SetSpeedMultiplier(build.SpeedMultiplier);
+            if (upgrade != null && upgrade.type == PotionType.HealSip && upgrade.maxLevel == 1 && upgrade.baseDamage <= 1f)
+            {
+                var health = FindAnyObjectByType<Alchemist.Player.PlayerHealth>();
+                if (health != null)
+                    health.Heal(1f);
+            }
+            else
+            {
+                build.ApplyUpgrade(upgrade);
+                playerController.SetSpeedMultiplier(build.SpeedMultiplier);
+            }
+
             panelRoot.SetActive(false);
             GameManager.Instance?.ResumePlaying();
             playerXp?.CheckPendingLevelUp();

@@ -28,7 +28,21 @@ namespace Alchemist.Core
             if (!visible || player == null || GameManager.Instance == null || !GameManager.Instance.IsHub)
                 return;
 
+            // Rotate portal
+            transform.Rotate(0f, 0f, -40f * Time.deltaTime);
+
             var dist = Vector2.Distance(transform.position, player.position);
+            
+            float baseScale = 1.5f;
+            float pulse = 1f;
+            if (dist <= interactRadius * 2f)
+            {
+                pulse = 1f + Mathf.Sin(Time.time * 8f) * 0.1f;
+                // Spin faster
+                transform.Rotate(0f, 0f, -70f * Time.deltaTime);
+            }
+            transform.localScale = Vector3.one * (baseScale * pulse);
+
             if (dist <= interactRadius && (UnityEngine.InputSystem.Keyboard.current?.eKey.wasPressedThisFrame ?? false))
                 GameManager.Instance.StartRun();
         }
@@ -50,10 +64,9 @@ namespace Alchemist.Core
             go.transform.position = new Vector3(0f, -5f, 0f);
 
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = SpriteFactory.CreateSquare(new Color(0.35f, 0.15f, 0.65f), 32, 32f);
+            sr.sprite = SpriteFactory.CreatePortalSprite(32f);
             sr.sortingOrder = 1;
-            sr.drawMode = SpriteDrawMode.Sliced;
-            sr.size = new Vector2(2.5f, 0.6f);
+            go.transform.localScale = Vector3.one * 1.5f;
 
             var col = go.AddComponent<CircleCollider2D>();
             col.isTrigger = true;

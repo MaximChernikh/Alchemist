@@ -5,6 +5,8 @@ namespace Alchemist.Enemies
         Slime,
         Swarm,
         Brute,
-        Elite
+        Elite,
+        Archer,
+        MiniBoss
     }
 }

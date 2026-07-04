@@ -10,6 +10,31 @@ namespace Alchemist.Combat
         float elapsed;
         SpriteRenderer spriteRenderer;
 
+        private static readonly System.Collections.Generic.Queue<PoisonCloudVfx> Pool = new System.Collections.Generic.Queue<PoisonCloudVfx>();
+
+        public static PoisonCloudVfx Spawn(PoisonCloudVfx prefab, Vector3 position)
+        {
+            while (Pool.Count > 0)
+            {
+                var vfx = Pool.Dequeue();
+                if (vfx != null)
+                {
+                    vfx.transform.position = position;
+                    vfx.gameObject.SetActive(true);
+                    return vfx;
+                }
+            }
+            var go = Instantiate(prefab.gameObject, position, Quaternion.identity);
+            go.SetActive(true);
+            return go.GetComponent<PoisonCloudVfx>();
+        }
+
+        public void Recycle()
+        {
+            gameObject.SetActive(false);
+            Pool.Enqueue(this);
+        }
+
         public void Play(float radius, Color color)
         {
             maxRadius = radius;
@@ -41,7 +66,7 @@ namespace Alchemist.Combat
             }
 
             if (elapsed >= duration)
-                Destroy(gameObject);
+                Recycle();
         }
     }
 }
